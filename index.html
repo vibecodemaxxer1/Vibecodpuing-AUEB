@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101211">
+  <title>The Hollow Kingdom</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="mast-inner">
+      <a class="brand" href="#game" aria-label="The Hollow Kingdom game"><canvas data-pixel="crest" width="32" height="32"></canvas><span>The Hollow Kingdom</span></a>
+      <nav aria-label="Game navigation">
+        <button id="nav-game" class="nav-button active" aria-label="Game"><i data-icon="gamepad"></i><span>Game</span></button>
+        <button id="nav-controls" class="nav-button" aria-label="Controls"><i data-icon="keyboard"></i><span>Controls</span></button>
+        <button id="nav-settings" class="nav-button" aria-label="Settings"><i data-icon="settings"></i><span>Settings</span></button>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section id="game" class="game-frame" aria-label="The Hollow Kingdom game">
+      <div id="stage" class="stage">
+        <canvas id="world" width="720" height="304" tabindex="0" aria-label="Side-scrolling game. Use A and D to move, Space to jump, J to attack, K for heavy attack, Shift to dodge, Escape to pause."></canvas>
+        <div id="title-screen" class="title-screen">
+          <div class="title-art"></div><div class="title-shade"></div>
+          <canvas id="embers" aria-hidden="true"></canvas>
+          <div class="title-menu">
+            <div class="genre"><span class="short-rule"></span> A PIXEL ART ADVENTURE</div>
+            <h1 aria-label="The Hollow Kingdom"><canvas id="wordmark" width="270" height="102" aria-hidden="true"></canvas></h1>
+            <p class="story">A lone swordsman. A kingdom in ruins.</p>
+            <div class="journey-buttons">
+              <button class="gold-button" id="start"><i data-icon="sword"></i><span>Begin Journey</span><i data-icon="arrow"></i></button>
+              <button class="dark-button" id="title-help"><i data-icon="book"></i><span>How to Play</span></button>
+            </div>
+          </div>
+          <div class="scene-name"><i data-icon="pin"></i> THE FORGOTTEN FOREST</div>
+        </div>
+        <div id="hud" hidden>
+          <div class="vitals"><canvas data-pixel="portrait" width="24" height="26"></canvas><div class="meters"><div class="bar health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><b></b></div><div class="bar fury-bar" role="meter" aria-label="Hollow Fury energy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><b></b></div><div class="bar stamina" role="meter" aria-label="Stamina" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><b></b></div></div></div>
+          <div id="fury-ready" role="status" hidden>
+            <i data-icon="sword"></i><div><strong>Hollow Fury ready</strong>
+            <span class="fury-key-hint">Press <kbd>L</kbd> to unleash</span><span class="fury-touch-hint">Tap Fury to unleash</span></div>
+          </div><div id="combo-readout" hidden></div>
+          <div class="hud-right"><span class="money"><canvas data-pixel="coin" width="12" height="12"></canvas><b id="coins">0</b></span><button id="pause" class="icon-button" aria-label="Pause game"><i data-icon="pause"></i></button></div>
+          <div id="boss-hud" hidden><small id="boss-phase"></small><span id="boss-name"></span><div class="bar boss"><b></b></div></div>
+          <div id="boss-cue" hidden></div>
+          <div id="toast" role="status"></div>
+        </div>
+        <div class="touch-pad" id="touch-pad" hidden>
+          <div><button data-key="KeyA" aria-label="Move left">◂</button><button data-key="KeyD" aria-label="Move right">▸</button></div>
+          <div><button data-key="ShiftLeft">Roll</button><button data-key="KeyS">↓</button><button data-key="KeyF">Parry</button><button data-key="KeyL">Fury</button><button data-key="Space">Jump</button><button data-key="KeyK">Heavy</button><button data-key="KeyJ">Slash</button></div>
+        </div>
+        <div id="overlay" class="overlay" hidden><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+          <button id="dialog-close" class="close-button icon-button" aria-label="Close dialog"><i data-icon="close"></i></button>
+          <div class="dialog-sigil"><canvas data-pixel="bonfire" width="24" height="26"></canvas></div>
+          <h2 id="dialog-title"></h2><div id="dialog-content"></div>
+        </div></div>
+        <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+      </div>
+      <div class="console-bar">
+        <div class="mode"><span class="lamp"></span><span id="mode-label">Main menu</span></div>
+        <div class="console-right">
+          <button id="mute" class="icon-button" aria-label="Mute audio" title="Mute audio"><i data-icon="volume"></i></button>
+          <input type="range" id="volume" min="0" max="100" value="65" aria-label="Master volume">
+          <span id="volume-label">65%</span>
+          <span class="divider"></span>
+          <button id="fullscreen" class="fullscreen-button"><i data-icon="expand"></i><span>Fullscreen</span></button>
+        </div>
+      </div>
+    </section>
+    <section id="controls" aria-labelledby="controls-title">
+      <div class="section-head"><div class="section-title"><i data-icon="keyboard"></i><h2 id="controls-title">Controls</h2></div><span class="head-rule"></span><span class="input-caption">KEYBOARD &amp; MOUSE</span></div>
+      <div class="control-grid">
+        <div class="control"><div class="keys"><kbd>A</kbd><kbd>D</kbd></div><span>Move</span></div>
+        <div class="control"><div class="keys"><kbd>Space</kbd></div><span>Jump / double jump</span></div>
+        <div class="control"><div class="keys"><kbd>J</kbd><small>/</small><kbd class="mouse-key" title="Left mouse button" aria-label="Left mouse button"><i data-icon="mouse"></i></kbd></div><span>Sword attack</span></div>
+        <div class="control"><div class="keys"><kbd>K</kbd></div><span>Heavy attack</span></div>
+        <div class="control"><div class="keys"><kbd>Shift</kbd></div><span>Roll / air dash</span></div>
+        <div class="control"><div class="keys"><kbd>Esc</kbd></div><span>Pause</span></div>
+      </div>
+      <button id="all-moves" class="move-list-button">View all movement &amp; combat controls <span aria-hidden="true">↗</span></button>
+    </section>
+    <div class="end-rule" aria-hidden="true"><span></span><b>◆</b><span></span></div>
+  </main>
+  <script src="js/world.js"></script><script src="js/bosses.js"></script><script src="js/score.js"></script><script src="js/audio.js"></script><script src="js/game.js"></script><script src="js/art.js"></script><script src="js/app.js"></script>
+</body>
+</html>
