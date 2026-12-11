@@ -69,3 +69,122 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:9px;height:11px;bo
   #fury-ready:not([hidden])~#boss-cue:not([hidden])~#toast{top:calc(4.7% + 91px)}
 }
 @media(max-height:520px) and (orientation:landscape){.masthead{height:42px}main{padding-top:8px}.stage{max-height:75vh}.game-frame:fullscreen .stage{max-height:none}.title-menu h1{width:235px}.genre{margin-bottom:5px}.story{margin:4px 0 8px}.journey-buttons{flex-direction:row}.journey-buttons>button{min-width:120px;min-height:31px;font-size:12px;padding:5px 10px}.dialog{padding:10px 18px}.dialog-sigil{display:none}}
+
+/* Journey HUD. The bottom strip sits below the walkable surface. */
+.scene-name{text-transform:uppercase}
+#new-run{align-self:flex-start;text-decoration:underline;text-underline-offset:3px;color:#d9ceaf;font-size:13px;padding:4px 2px}
+#start:focus-visible:not(:hover){outline:1px solid #fbda91;outline-offset:3px}
+#objective,#tip{position:absolute;left:50%;transform:translateX(-50%);text-align:center;text-shadow:1px 2px #0a1013;color:#f8eaca}
+#objective{top:3%;width:43%;padding:5px 12px 9px;background:linear-gradient(90deg,transparent,#061019da 20% 80%,transparent)}
+#objective strong{display:block;font:600 clamp(14px,1.35vw,22px)/1.2 Georgia,serif;letter-spacing:.25px}
+#feat{display:block;color:#f0d195;font:500 clamp(11px,.98vw,16px)/1.2 "Segoe UI",sans-serif;margin-top:3px}
+#feat.achieved{color:#a7f5cf}
+#seal-track{display:flex;gap:12px;justify-content:center;align-items:center;margin-bottom:7px}
+#seal-track:before,#seal-track:after{content:"";width:34px;background:#a48753;height:1px}
+#seal-track i{height:7px;width:7px;transform:rotate(45deg);border:1px solid #aa9265;background:#0d1720}
+#seal-track .current{outline:1px solid #ddb36d;outline-offset:2px;background:#efc477}
+#seal-track .done{background:#9df2c9;border-color:#cef7e4;box-shadow:0 0 6px #65ddc4}
+#tip{bottom:4%;font:600 clamp(12px,1vw,17px)/1.35 "Segoe UI",sans-serif;background:linear-gradient(90deg,transparent,#081013e8 12% 88%,transparent);width:max-content;max-width:95%;padding:6px 6%;white-space:pre-wrap}
+.money.armed{background:#382a18;border-color:#f7d797;color:#ffdf8a}
+#boss-hud{bottom:3.3%}
+#boss-hud span{font-size:clamp(11px,1vw,16px)}
+#boss-hud small{font-size:clamp(11px,1vw,15px)}
+#boss-cue{max-width:48%;font-size:clamp(11px,1vw,16px)}
+#toast{top:21%;font-size:clamp(12px,1.27vw,19px);max-width:72%;white-space:normal;pointer-events:none}
+#fury-ready{max-width:23%}
+.still *{animation:none!important;transition:none!important}
+.overlay{grid-template-rows:minmax(0,1fr)}
+.dialog{scrollbar-color:#887650 #141b19;scrollbar-width:thin}
+.dialog :focus-visible{outline-offset:2px}
+.settings-guide .dialog,.keys-guide .dialog,.pause-guide .dialog{width:min(430px,96%);padding:17px 30px}
+.dialog .option{padding:7px 0;gap:12px}
+.settings-guide .dialog-sigil,.keys-guide .dialog-sigil,.help-guide .dialog-sigil{display:none}
+.help-guide .dialog,.forge-guide .dialog{width:min(600px,96%)}
+.help-list kbd{white-space:nowrap;flex-shrink:0}
+.bindings{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+.dialog .bindings button:not(.close-button){justify-content:space-between;margin:0;font:13px "Segoe UI",sans-serif;padding:4px 9px;text-align:left;gap:2px}
+#capture{margin:8px 0 0;color:#ffdc89}
+.forge-guide .dialog{background:radial-gradient(ellipse at 50% 0,#324336,#101a1b 80%);padding:24px 32px 32px;border-color:#c19a5e}
+.rune-choices{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.dialog .rune-choices button{flex-direction:column;justify-content:flex-start;background:#0b1417bf;border-color:#81704c;padding:18px 14px;gap:10px}
+.dialog .rune-choices button:is(:hover,:focus-visible){background:linear-gradient(#44371f,#211d18);border-color:#f9dd94}
+.rune-choices canvas{width:48px;height:52px}
+.rune-choices strong{font:600 22px/1.1 Georgia,serif;color:#f5d894}
+.rune-choices span{font:14px/1.45 "Segoe UI",sans-serif;color:#daddd5}
+@media(min-width:621px){
+  .playing .stage{aspect-ratio:720/304;max-height:none}
+}
+@media(max-height:650px),(max-width:980px){
+  .dialog-sigil{display:none}
+  .dialog,.forge-guide .dialog{padding:14px 22px}
+  .dialog h2{font-size:23px;margin:2px 0 8px}
+  .dialog p{margin-bottom:8px;font-size:13px}
+  .dialog .rune-choices button{padding:10px 12px;gap:6px}
+  .rune-choices strong{font-size:18px}
+  .rune-choices canvas{width:36px;height:39px}
+  #seal-track{margin-bottom:5px;gap:10px}
+  #seal-track i{width:5px;height:5px}
+  #objective{top:2%;padding:4px 0 6px}
+  #tip{bottom:2%}
+  #toast{top:22%;padding:4px 16px}
+  #fury-ready strong{font-size:12px}
+  #fury-ready{padding:3px 6px;max-width:26%}
+  #fury-ready i{display:none}
+}
+@media(max-width:620px){
+  .game-frame.playing .stage{aspect-ratio:auto;height:auto;max-height:none;padding:60px 0 44px}
+  .playing #world{display:block;position:relative;aspect-ratio:720 / 304;height:auto}
+  .playing .stage{background:linear-gradient(#111c1a,#162220 50%,#0a1116)}
+  .playing #hud .vitals,.hud-right{top:10px}
+  .playing #hud .vitals{left:1.6%;padding:4px}
+  .playing .vitals canvas{display:none}
+  .playing .hud-right{right:1.6%;gap:3px}
+  .meters{width:16vw}
+  .bar.fury-bar{height:4px}
+  .money{padding:3px;gap:3px;font-size:10px}
+  .money canvas{width:12px}
+  .hud-right .icon-button{width:23px;height:24px}
+  #objective{top:4px;left:47%;width:46%;background:none}
+  #objective strong{font-size:12px;letter-spacing:0}
+  #feat{font-size:9px;margin-top:2px}
+  #tip{bottom:1%;font-size:10px;padding:3px 4px;max-width:100%}
+  #combo-readout{top:38px;right:2%;font-size:9px!important;letter-spacing:0}
+  #hud #fury-ready{top:40px;padding:1px 3px;max-width:24%}
+  #fury-ready strong{display:none}
+  #fury-ready span{font-size:8px}
+  #hud #boss-cue,#hud #fury-ready:not([hidden])~#boss-cue{top:7px;width:46%;left:47%;font-size:10px;letter-spacing:0;padding:4px}
+  #hud #toast,#hud #fury-ready:not([hidden])~#toast,#hud #fury-ready:not([hidden])~#boss-cue:not([hidden])~#toast{top:62px;font-size:11px;width:max-content;padding:3px 10px}
+  #boss-hud{bottom:3%;width:60%;left:20%}
+  #boss-hud small{font-size:10px;margin-bottom:0}
+  #boss-hud .bar{margin-top:3px;height:6px}
+  .help-list,.bindings{grid-template-columns:1fr}
+  .dialog,.forge-guide .dialog,.settings-guide .dialog,.keys-guide .dialog,.pause-guide .dialog{width:100%;padding:12px 15px}
+  .rune-choices{gap:8px}
+  .rune-choices strong{font-size:15px}
+  .rune-choices span{font-size:11px}
+  .dialog .rune-choices button{padding:7px}
+  .rune-choices canvas{width:24px;height:26px}
+  .dialog .option{font-size:12px}
+  .dialog .option input[type=range]{width:90px}
+  .overlay{padding:6px}
+  .mode{font-size:9px}
+  .console-right input{width:40px}
+  .console-right .divider{margin:0 2px}
+}
+@media(pointer:coarse){
+  .touch-pad{bottom:1.5%}
+  .touch-pad button{height:clamp(30px,4.4vw,48px);min-width:clamp(30px,6.6vw,65px);font-size:clamp(9px,1.4vw,15px);padding:1px 3px}
+  #tip{bottom:16%;font-size:11px}
+  #boss-hud{bottom:14%}
+}
+@media(pointer:coarse) and (max-width:620px){
+  .game-frame.playing .stage{padding-bottom:71px}
+  #tip{bottom:39px;font-size:9px}
+  #boss-hud{bottom:39px}
+}
+@media(max-height:520px) and (orientation:landscape) and (min-width:621px){
+  .game-frame:not(:fullscreen):not(.theater).playing .stage{width:min(100%,calc((100dvh - 45px)*2.3684));margin:auto}
+}
+@media(max-width:620px){
+  .game-frame:is(:fullscreen,.theater).playing .stage{width:100%;flex:none}
+}

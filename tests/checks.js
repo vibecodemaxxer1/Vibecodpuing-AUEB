@@ -6,6 +6,13 @@
   function fresh(){const g=new HK.Game();g.start();return g;}
   function frames(g,n){for(let i=0;i<n;i++)g.step(dt);}
   function tap(g,key){g.release(key);g.press(key);g.release(key);}
+  // Place isolated movement and item fixtures past the forest patrols.
+  // The full campaign below has to fight through every seal using controls.
+  function clearPatrol(g){
+    const index=g.sealIndex;
+    for(const id of g.seal.ids){g.enemies[id].dead=true;g.killed.add(id);}
+    frames(g,1);assert(g.sealIndex===index+1,"patrol did not open the road");
+  }
   function enemyFixture(type){
     const g=fresh(),e=g.enemies.find(v=>v.type===type);
     g.enemies=[e];g.player.x=155;e.x=e.home=179;e.y=e.homeY=250;e.cool=8;
@@ -25,7 +32,7 @@
     g.press("Space");frames(g,30);g.release("Space");g.press("Space");frames(g,1);assert(p.vy<0 && !p.airJump,"second jump must lift the player");
     g.release("Space");g.press("Space");frames(g,1);assert(p.vy>-160,"third jump must not fire");
     frames(g,56);assert(p.y===209 && p.grounded,"must land on the upper surface");
-    p.x=673;p.y=248;p.vy=70;p.grounded=false;p.safeX=576;
+    clearPatrol(g);p.x=673;p.y=248;p.vy=70;p.grounded=false;p.safeX=576;
     frames(g,65);assert(p.hp===78 && p.x===576 && p.grounded,"pit must return player to safe ground");
   });
   check("Three-hit combo, one damage event per swing and heavy recovery",()=>{
@@ -53,19 +60,41 @@
     assert(g.projectiles.length===1,"archer should release an arrow");frames(g,45);assert(g.player.hp===88,"arrow should hit once");
     const [g2,k]=enemyFixture("knight");tap(g2,"KeyJ");frames(g2,15);
     assert(k.hp===k.max-11,"knight should resist a frontal light cut");
+    tap(g2,"KeyK");frames(g2,30);
+    assert(k.hp===k.max-64 && k.broken>0,"heavy strike must break the frontal shield");
+    frames(g2,110);assert(k.broken===0,"guard break must expire");
+  });
+  check("Archers keep their original aim when the player jumps during a draw",()=>{
+    const [g,e]=enemyFixture("archer"),p=g.player;
+    e.x=285;e.cool=0;frames(g,1);
+    const aim={...e.aim};
+    frames(g,28);g.press("Space");frames(g,21);
+    const shot=g.projectiles[0];
+    assert(shot && p.y<200,"expected a jump before the shot");
+    const miss=shot.y+(aim.x-shot.x)*shot.vy/shot.vx-aim.y;
+    assert(Math.abs(miss)<.01,"archer changed aim after the tell");
   });
   check("Coins, healing, checkpoint persistence, pause and death restart",()=>{
     const g=fresh(),p=g.player;g.items=g.items.filter(i=>i.id===0 || i.type==="heal");p.x=251;p.y=209;frames(g,2);
     assert(g.coins===1,"coin pickup");frames(g,4);assert(g.coins===1,"duplicate pickup");
-    p.x=1106;p.y=250;p.hp=44;frames(g,1);assert(p.hp===86,"healing draught");
-    p.x=g.level.checkpoint;frames(g,1);assert(g.checkpointLit&&p.hp===100,"checkpoint activation");
+    clearPatrol(g);p.x=g.items.find(i=>i.type==="heal").x;p.y=250;p.hp=44;
+    frames(g,1);assert(p.hp===86,"healing draught");
+    clearPatrol(g);p.x=g.level.checkpoint;frames(g,1);
+    assert(g.mode==="forge" && g.checkpointLit && p.hp===100,"checkpoint activation");
+    HK.Road.choose(g,"gale");
+    assert(g.mode==="play" && g.checkpoint.runes.includes("gale"),"rune choice must save the shrine");
     const checkpoint=JSON.parse(JSON.stringify(g.checkpoint));g.pause();const t=g.time;frames(g,15);assert(t===g.time,"pause must freeze simulation");
     g.resume();g.hurt(200,0,true);assert(g.mode==="dead","lethal damage");g.restart();
     assert(g.mode==="play"&&g.player.x===checkpoint.x&&g.coins===checkpoint.coins&&g.player.hp===100,"restart must restore checkpoint state");
-    const restored=new HK.Game();restored.start(checkpoint);assert(restored.checkpointLit && restored.taken.has(0),"reload must preserve collected items");
+    const restored=new HK.Game();restored.start(checkpoint);
+    assert(restored.checkpointLit && restored.taken.has(0) && restored.runes.has("gale") && restored.sealIndex===2,"reload must preserve collected items and rune");
   });
   check("Gate wardens block progression until defeated",()=>{
-    const g=fresh();g.player.x=g.level.length-40;frames(g,30);
+    const road=fresh();road.press("KeyD");road.press("KeyR");frames(road,180);
+    assert(road.player.x===road.seal.gate-13 && !road.arena && !road.checkpointLit,"sprinting bypassed a seal");
+    road.press("Space");frames(road,10);tap(road,"ShiftLeft");frames(road,12);
+    assert(road.player.x<road.seal.gate && !road.player.airDash,"air dash bypassed a seal");
+    const g=arena(0);g.player.x=g.level.length-40;frames(g,30);
     assert(g.level.index===0,"living warden must guard the gate");
     g.enemies.at(-1).dead=true;frames(g,98);assert(g.level.index===1 && g.checkpoint.zone===1,"gate should advance to village and save");
   });
@@ -79,8 +108,9 @@
     tap(g,"KeyD");g.press("KeyD");frames(g,16);assert(p.vx>210,"double-tap sprint");
     g.release("KeyD");frames(g,11);assert(p.vx===0,"precise stop");
     g.press("KeyR");g.press("KeyA");frames(g,14);assert(p.vx<-200,"held sprint");g.release("KeyR");g.release("KeyA");
-    p.x=631;p.y=250;p.vx=157;g.press("KeyD");
-    while(p.grounded)frames(g,1);
+    clearPatrol(g);p.x=631;p.y=250;p.vx=157;g.press("KeyD");
+    for(let i=0;i<10 && p.grounded;i++)frames(g,1);
+    assert(!p.grounded,"failed to step off the cliff");
     g.press("Space");frames(g,1);assert(p.vy<-300 && p.airJump,"coyote jump must preserve the aerial jump");
     g.press("KeyW");tap(g,"ShiftLeft");frames(g,1);assert(p.dash && p.vx>200 && p.vy< -180 && !p.airDash,"diagonal dash");
     frames(g,14);const st=p.stamina;tap(g,"ShiftLeft");assert(!p.dash && p.stamina===st,"one dash per airtime");
@@ -113,7 +143,7 @@
     tap(g,"KeyL");assert(!p.fury,"early Fury");p.energy=100;
     tap(g,"KeyL");assert(p.fury>0 && p.energy===0 && g.slow>0,"activation");
     const hp=b.hp;frames(g,82);assert(p.furyHits===4 && !p.fury && p.energy===0,"four cuts without self charging");
-    assert(hp-b.hp===44 && b.hp>0,"bounded boss damage");
+    assert(hp-b.hp===72 && b.hp>0,"three 12-damage cuts and a 36-damage finisher");
   });
   for(const [zone,type] of ["guardian","executioner","king"].entries()){
     check(HK.Boss.encounters[type].name+" patterns, phase changes and direct retry",()=>{
@@ -152,41 +182,71 @@
     frames(g2,31);assert(g2.hazards.length===3 && g2.player.hp===100,"root warnings precede damage");
     frames(g2,37);assert(g2.player.hp<100,"standing in a root warning causes damage");
   });
-  check("Complete campaign using movement, jump and attack controls",()=>{
-    const g=fresh(),visited=new Set(),checkpoints=new Set();let low=100,phase3=false,ticks=0,lastX=0,stuck=0;
-    for(;ticks<60*360 && g.mode==="play";ticks++){
-      const p=g.player,z=g.level.index;visited.add(z);if(g.checkpointLit)checkpoints.add(z);
-      const boss=g.enemies.find(e=>e.type==="king");if(boss?.phase===3)phase3=true;
-      const enemies=g.enemies.filter(e=>!e.dead && (g.arena?e===g.boss:!HK.Boss.isBoss(e)));
-      const target=enemies.filter(e=>Math.abs(e.x-p.x)<64 && e.y>=p.y-p.h-5 && e.y-e.h<p.y-2).sort((a,b)=>Math.abs(a.x-p.x)-Math.abs(b.x-p.x))[0];
-      let dir=g.arena && !g.boss.dead?Math.sign(g.boss.x-p.x):1;
-      if(target){dir=Math.abs(target.x-p.x)<35 && p.dir===Math.sign(target.x-p.x)?0:Math.sign(target.x-p.x);}
-      const b=g.boss,warning=g.arena && b.state==="wind";
-      if(warning && b.move==="judgment"){
-        const safe=b.safe.reduce((a,x)=>Math.abs(x-p.x)<Math.abs(a-p.x)?x:a);
-        dir=Math.abs(safe-p.x)<12?0:Math.sign(safe-p.x);
+  function campaign(route){
+    const g=fresh(),visited=new Set(),checkpoints=new Set();
+    let low=100,phase3=false,ticks=0,seals=0,bells=0,bosses=0;
+    g.events.sound=name=>{
+      if(name==="seal"){
+        assert(!g.seal.bell && g.seal.ids.every(id=>g.killed.has(id)),"gate opened before its objective");
+        seals++;
       }
-      if(warning && b.timer<.105 && Math.abs(b.x-p.x)<96 && !HK.Boss.unguardable.has(b.move))tap(g,"KeyF");
-      if(g.arena && target && p.energy===100 && !["roar","entrance"].includes(b.state))tap(g,"KeyL");
+      if(name==="bell")bells++;
+      if(name==="triumph")bosses++;
+    };
+    for(;ticks<120*240 && ["play","forge"].includes(g.mode);ticks++){
+      const p=g.player,z=g.level.index,b=g.boss,s=g.seal;
+      visited.add(z);
+      if(s)assert(p.x<s.gate,"passed a closed seal");
+      if(g.arena)assert(g.sealIndex===4 && seals===(z+1)*4,"arena entered without all seals");
+      if(g.mode==="forge"){
+        HK.Road.choose(g,route[z]);
+        assert(g.checkpoint.runes[z]===route[z],"rune choice was not saved");
+        checkpoints.add(z);
+      }
+      if(b.type==="king" && b.phase===3)phase3=true;
+      // Follow the marked keepers, then climb to the bell if one remains.
+      const foe=g.arena && !b.dead?b:s?.ids.map(id=>g.enemies[id]).find(e=>!e.dead);
+      const bell=!foe && s?.bell;
+      const dx=(foe?.x??bell?.[0]??g.level.length)-p.x;
+      const dy=p.y-(foe?.y??(bell?bell[1]+16:p.y));
+      const overhead=dy>37,below=foe && dy<2-foe.h;
+      let dir=Math.abs(dx)<32 && p.dir===Math.sign(dx)?0:Math.sign(dx);
+      if(below && !g.arena)dir=1;
+      // Both the sun courts and Crownfall use the same lane cues.
+      const lanes=b.state==="wind" && b.move==="judgment"?b.safe:g.trial?.safe;
+      if(lanes){
+        const lane=lanes.reduce((a,x)=>Math.abs(x-p.x)<Math.abs(a-p.x)?x:a);
+        dir=Math.abs(lane-p.x)<10?0:Math.sign(lane-p.x);
+      }
       if(dir===1)g.press("KeyD");else g.release("KeyD");
       if(dir===-1)g.press("KeyA");else g.release("KeyA");
-      if(target && ticks%7===0)tap(g,"KeyJ");
-      const gap=g.level.pits.find(([a,b])=>p.x>a-46 && p.x<b && p.vx>65);
-      if(p.grounded && gap)g.press("Space");else if(!gap && p.vy>=0)g.release("Space");
-      g.step(dt);low=Math.min(low,p.hp);
-      if(Math.abs(p.x-lastX)<.01 && !target)stuck++;else stuck=0;
-      if(stuck>240)throw Error("Stuck in "+g.level.name+" at "+Math.round(p.x)+"; boss "+JSON.stringify([g.boss.x,g.boss.state,g.boss.move,g.boss.hp,g.arena,g.boss.engaged]));
-      lastX=p.x;
+      const gap=g.level.pits.some(([a,r])=>p.x>a-30 && p.x<r && p.vx>65);
+      const quake=g.arena && ((b.move==="slam" && b.state==="wind") || (b.move==="vault" && b.state==="strike")) && b.timer<.25;
+      if(p.vy>=-10)g.release("Space");
+      const climb=overhead && !g.arena && Math.abs(dx)<90 && (p.grounded || (p.airJump && p.vy>=-10));
+      if((p.grounded && (gap || quake)) || climb)g.press("Space");
+      if(foe?.state==="wind" && foe.timer<.105 && Math.abs(dx)<96 && (foe!==b || HK.Boss.isMeleeTell(b)))tap(g,"KeyF");
+      if(foe===b && p.energy===100 && Math.abs(dx)<74 && !["roar","entrance"].includes(b.state))tap(g,"KeyL");
+      if((foe||bell) && !overhead && !below && Math.abs(dx)<55 && !lanes && ticks%14===0)tap(g,"KeyJ");
+      g.step(1/120);low=Math.min(low,p.hp);
     }
     assert(g.mode==="victory","Campaign ended in "+g.mode+" at "+g.level.name+", x="+Math.round(g.player.x)+", health="+g.player.hp);
     assert(visited.size===3 && checkpoints.size===3 && phase3,"campaign missed a realm, checkpoint or boss phase");
-    return "Three realms, all three arena bosses, the Last King phase, "+g.totalKills+" foes, "+Math.round(ticks/60)+" simulated seconds. Minimum health "+low+".";
-  });
+    assert(g.runes.size===3 && route.every(id=>g.runes.has(id)),"a rune was lost between realms");
+    assert(seals===12 && bells===4 && bosses===3,"missed a seal, bell or boss");
+    return route.join(" / ")+" · "+seals+" seals, "+bells+" bells, "+bosses+" bosses, "+g.totalKills+" foes, "+Math.round(ticks/120)+" simulated seconds. Minimum health "+low+".";
+  }
+  for(const slot of [0,1]){
+    const route=HK.Road.runes.map(pair=>pair[slot].id);
+    check("Complete campaign via controls at 120 Hz, rune path "+(slot+1),()=>campaign(route));
+  }
   check("Previous saves and upgraded encounter checkpoints",()=>{
     const old={version:1,zone:1,x:1110,coins:12,totalKills:5,killed:[0,1],taken:[0,1]};
     const g=new HK.Game();g.start(old);
     assert(g.level.index===1 && g.player.x===1110 && g.coins===12 && g.enemies[0].dead && g.player.energy===0,"version-one save failed");
-    g.player.energy=78;g.player.x=g.level.antechamber;frames(g,1);
+    assert(g.sealIndex===2 && g.runes.size===2 && g.checkpoint.version===3,"missing migrated progress");
+    g.start({...old,version:2,x:2211,bossRetry:true,energy:78});
+    assert(g.arena && g.checkpoint.x===g.level.antechamber && !g.seal,"old arena landmark was not converted");
     const persisted=JSON.parse(JSON.stringify(g.checkpoint));const resumed=new HK.Game();resumed.start(persisted);
     assert(resumed.arena && resumed.player.energy===78 && resumed.coins===12 && resumed.boss.engaged,"boss save or energy lost");
   });

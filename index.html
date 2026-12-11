@@ -27,15 +27,16 @@
           <div class="title-art"></div><div class="title-shade"></div>
           <canvas id="embers" aria-hidden="true"></canvas>
           <div class="title-menu">
-            <div class="genre"><span class="short-rule"></span> A PIXEL ART ADVENTURE</div>
+            <div class="genre"><span class="short-rule"></span> A PIXEL ART SWORD ADVENTURE</div>
             <h1 aria-label="The Hollow Kingdom"><canvas id="wordmark" width="270" height="102" aria-hidden="true"></canvas></h1>
-            <p class="story">A lone swordsman. A kingdom in ruins.</p>
+            <p class="story">Break the seals of a fallen kingdom.</p>
             <div class="journey-buttons">
               <button class="gold-button" id="start"><i data-icon="sword"></i><span>Begin Journey</span><i data-icon="arrow"></i></button>
               <button class="dark-button" id="title-help"><i data-icon="book"></i><span>How to Play</span></button>
+              <button id="new-run" hidden>Start over</button>
             </div>
           </div>
-          <div class="scene-name"><i data-icon="pin"></i> THE FORGOTTEN FOREST</div>
+          <div class="scene-name"><i data-icon="pin"></i><span id="save-location">THE FORGOTTEN FOREST</span></div>
         </div>
         <div id="hud" hidden>
           <div class="vitals"><canvas data-pixel="portrait" width="24" height="26"></canvas><div class="meters"><div class="bar health" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><b></b></div><div class="bar fury-bar" role="meter" aria-label="Hollow Fury energy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><b></b></div><div class="bar stamina" role="meter" aria-label="Stamina" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><b></b></div></div></div>
@@ -43,14 +44,20 @@
             <i data-icon="sword"></i><div><strong>Hollow Fury ready</strong>
             <span class="fury-key-hint">Press <kbd>L</kbd> to unleash</span><span class="fury-touch-hint">Tap Fury to unleash</span></div>
           </div><div id="combo-readout" hidden></div>
-          <div class="hud-right"><span class="money"><canvas data-pixel="coin" width="12" height="12"></canvas><b id="coins">0</b></span><button id="pause" class="icon-button" aria-label="Pause game"><i data-icon="pause"></i></button></div>
+          <div class="hud-right"><span class="money" title="12 gold blocks a hit. Extra gold builds Fury."><canvas data-pixel="coin" width="12" height="12"></canvas><b id="coins">0 / 12</b></span><button id="pause" class="icon-button" aria-label="Pause game"><i data-icon="pause"></i></button></div>
+          <div id="objective" hidden>
+            <div id="seal-track" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <strong id="goal" role="status"></strong>
+            <span id="feat"></span>
+          </div>
+          <div id="tip" hidden></div>
           <div id="boss-hud" hidden><small id="boss-phase"></small><span id="boss-name"></span><div class="bar boss"><b></b></div></div>
           <div id="boss-cue" hidden></div>
           <div id="toast" role="status"></div>
         </div>
         <div class="touch-pad" id="touch-pad" hidden>
           <div><button data-key="KeyA" aria-label="Move left">◂</button><button data-key="KeyD" aria-label="Move right">▸</button></div>
-          <div><button data-key="ShiftLeft">Roll</button><button data-key="KeyS">↓</button><button data-key="KeyF">Parry</button><button data-key="KeyL">Fury</button><button data-key="Space">Jump</button><button data-key="KeyK">Heavy</button><button data-key="KeyJ">Slash</button></div>
+          <div><button data-key="ShiftLeft">Roll</button><button data-key="KeyS" aria-label="Aim down">↓</button><button data-key="KeyF">Parry</button><button data-key="KeyL">Fury</button><button data-key="Space">Jump</button><button data-key="KeyK">Heavy</button><button data-key="KeyJ">Slash</button></div>
         </div>
         <div id="overlay" class="overlay" hidden><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
           <button id="dialog-close" class="close-button icon-button" aria-label="Close dialog"><i data-icon="close"></i></button>
@@ -84,6 +91,8 @@
     </section>
     <div class="end-rule" aria-hidden="true"><span></span><b>◆</b><span></span></div>
   </main>
-  <script src="js/world.js"></script><script src="js/bosses.js"></script><script src="js/score.js"></script><script src="js/audio.js"></script><script src="js/game.js"></script><script src="js/art.js"></script><script src="js/app.js"></script>
+  <script src="js/world.js"></script><script src="js/road.js"></script><script src="js/bosses.js"></script>
+  <script src="js/score.js"></script><script src="js/audio.js"></script><script src="js/game.js"></script>
+  <script src="js/art.js"></script><script src="js/keys.js"></script><script src="js/guide.js"></script><script src="js/app.js"></script>
 </body>
 </html>

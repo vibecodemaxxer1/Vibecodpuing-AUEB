@@ -37,3 +37,13 @@ Branch at checkpoint is `game-overhaul`, discovery saved as `9f38842`. Boss reac
 Chrome direct-file checks passed 31/31, including all 8 score transitions and three new offline PCM tests. The control-driven campaign completed in 101 s at minimum 27 HP. Confirmed first forest melee in the real renderer. Additional isolated checks covered 264 boss paths and 558 canvas draws including mock route effects. Those mocks still need integrated playtests. No listening evaluation yet.
 
 Next work is the actual route, runes, ward, guard break, reflection and Fury changes. Then hook up settings and HUD, adapt the input campaign and verify the full game again.
+
+## Milestone 2 · campaign integrated
+
+The first local implementation checkpoint is `a842040`. Refined the plan to four seals per realm, two on either side of each shrine. This gives a bell and a guard encounter independent space to teach timing. The 12 optional feats grant 3 gold apiece. 12 gold earns one ward, excess pickups while protected add Fury. Each shrine offers a pair of runes, giving eight combinations per journey. HK.Road owns objective state, trials, migration and choices. HK.Guide reads the live input layout. New version 3 saves map old landmarks and use the first technique from past shrines for legacy players.
+
+Implemented gates, bell pulses, trials, three rune pairs, differentiated ordinary enemies, buffered defense, reflected arrows, 72-damage boss Fury and extended finishers. Added keyboard remapping, assisted damage/parry timing, held combos, in-play help, pause settings, contextual death tips and separate effect level. A test found a safe-lane marker over a castle pit. The lane generator now excludes gaps.
+
+Checks passed in Chrome using an isolated profile, direct-file loading, 42 gameplay and 11 offline audio checks. Both 120 Hz input campaigns cleared 12 seals, 4 bells and 3 bosses in 100/103 simulated seconds. Confirmed remapping J to X by triggering an attack, navigating settings, choosing Gale Step with arrow keys, reload/continue and rendering at 1366×850 and 390×844. Additional isolated runs covered all eight builds.
+
+Remaining refinement. The perfect-timing bot loses very little HP. Check a less precise player against bosses, inspect the first few encounters with physical keys, verify small screens and practice recovery. Review legibility, hints, saves and edge cases, run cross-browser and subpath tests and update README before final checkpoint.

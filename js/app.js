@@ -24,17 +24,38 @@
   document.querySelectorAll("i[data-icon]").forEach(el=>icon(el,el.dataset.icon));
   document.querySelectorAll("canvas[data-pixel]").forEach(HK.uiIcon);
   HK.titleType($("wordmark"));
-  const sound=new HK.Audio(),art=new HK.Art($("world"));
-  let saved=null,page="",returnPage="",lastFocus=null;
-  try {const s=JSON.parse(localStorage.getItem("hk-journey"));if([1,2].includes(s?.version) && HK.levels[s.zone] && Number.isFinite(s.x) && Array.isArray(s.killed) && Array.isArray(s.taken))saved=s;}catch{}
+  const sound=new HK.Audio(),art=new HK.Art($("world")),keys=new HK.Keys();
+  const key=code=>keys.label(code);
+  let saved=null,page="",returnPage="",lastFocus=null,binding=null,storage=true;
+  const prefs={assist:false,hints:true,hold:false};
+  try{
+    saved=HK.Road.restore(JSON.parse(localStorage.getItem("hk-journey")));
+    const options=JSON.parse(localStorage.getItem("hk-options"));
+    for(const k in prefs)if(typeof options?.[k]==="boolean")prefs[k]=options[k];
+  }catch{}
   const game=new HK.Game({
     sound:(name,v)=>sound.play(name,v),
     mode:updateMode,
     notice:text=>{$("toast").textContent=text;$("toast").classList.toggle("visible",!!text);},
-    save:s=>{saved=s;try{localStorage.setItem("hk-journey",JSON.stringify(s));}catch{}}
+    save:s=>{saved=s;try{localStorage.setItem("hk-journey",JSON.stringify(s));storage=true;}catch{storage=false;}}
   });
   HK.game=game;
-  function syncSave(){$("start").querySelector("span").textContent=saved?"Continue Journey":"Begin Journey";}
+  function syncSave(){
+    $("start").querySelector("span").textContent=saved?"Continue Journey":"Begin Journey";
+    $("new-run").hidden=!saved;
+    $("save-location").textContent=saved?"Saved · "+HK.levels[saved.zone].name:"The Forgotten Forest";
+    document.querySelector(".story").textContent=saved?
+      HK.levels[saved.zone].name+" · "+(saved.bossRetry?"Arena shrine":saved.x>HK.levels[saved.zone].arenaLeft?"East gate":saved.runes.length>saved.zone?"Sword shrine":"Trailhead"):
+      "Break the seals of a fallen kingdom.";
+  }
+  function syncKeys(){
+    game.assist=prefs.assist;game.holdAttack=prefs.hold;
+    const codes=["KeyA","KeyD","Space","KeyJ","KeyK","ShiftLeft"];
+    document.querySelectorAll(".control-grid kbd:not(.mouse-key)").forEach((el,i)=>{if(codes[i])el.textContent=key(codes[i]);});
+    document.querySelector(".fury-key-hint kbd").textContent=key("KeyL");
+    $("world").setAttribute("aria-label","Sword adventure. Move with "+key("KeyA")+" and "+key("KeyD")+
+      ", jump with "+key("Space")+", slash with "+key("KeyJ")+", heavy with "+key("KeyK")+", parry with "+key("KeyF")+". Escape pauses.");
+  }
   function syncAudio(){
     const v=Math.round(sound.volume*100);
     $("volume").value=v;$("volume").style.setProperty("--fill",v+"%");$("volume-label").textContent=v+"%";
@@ -47,16 +68,16 @@
   $("volume").addEventListener("input",e=>setVolume(e.target.value));
   $("mute").onclick=()=>{sound.unlock();sound.muted=!sound.muted;sound.apply();syncAudio();};
   function closePanel(){
-    page="";$("overlay").hidden=true;
+    page="";binding=null;$("overlay").hidden=true;
     for(const id of ["nav-game","nav-controls","nav-settings"])$(id).classList.toggle("active",id==="nav-game");
   }
   function updateMode(mode){
     closePanel();
     $("title-screen").hidden=mode!=="title";$("hud").hidden=mode==="title";
     $("touch-pad").hidden=mode!=="play";$("game").classList.toggle("playing",mode!=="title");
-    $("mode-label").textContent=({title:"Main menu",play:game.level.name,pause:"Paused",dead:"Journey ended",victory:"Kingdom restored"})[mode];
+    $("mode-label").textContent=({title:"Main menu",play:game.level.name,pause:"Paused",dead:"Journey ended",forge:"Sword shrine",victory:"Kingdom restored"})[mode];
     if(mode==="victory"){saved=null;try{localStorage.removeItem("hk-journey");}catch{}}
-    if(["pause","dead","victory"].includes(mode))panel(mode);
+    if(["pause","dead","victory","forge"].includes(mode))panel(mode);
     if(mode==="play")$("world").focus({preventScroll:true});
     if(mode==="title"){syncSave();$("start").focus({preventScroll:true});}
   }
@@ -68,53 +89,124 @@
     if(page===name){leavePanel();return;}
     if(!page)lastFocus=document.activeElement;
     if(game.mode==="play"){game.pause();returnPage="play";}
-    else if(page!=="help" && page!=="settings")returnPage=game.mode;
+    else if(!["help","settings","keys"].includes(page))returnPage=game.mode;
     panel(name);
   }
   function leavePanel(){
+    if(page==="forge")return;
+    if(page==="keys")return panel("settings");
     if(page==="pause")return game.resume();
     if(page==="dead"||page==="victory")return game.title();
     if(returnPage==="play" && game.mode==="pause")game.resume();
-    else if(["pause","dead","victory"].includes(game.mode))panel(game.mode);
+    else if(["pause","dead","victory","forge"].includes(game.mode))panel(game.mode);
     else{closePanel();(lastFocus?.isConnected?lastFocus:$("start")).focus({preventScroll:true});}
   }
-  function panel(name){
-    page=name;$("overlay").hidden=false;$("dialog-content").replaceChildren();
-    $("overlay").classList.toggle("move-guide",name==="help");document.querySelector(".dialog").scrollTop=0;
-    $("dialog-title").textContent=({help:"How to Play",settings:"Settings",pause:"Journey Paused",dead:"You Have Fallen",victory:"The Kingdom Awakens"})[name];
-    $("dialog-close").hidden=name==="dead"||name==="victory";
-    for(const id of ["nav-game","nav-controls","nav-settings"])$(id).classList.toggle("active",id===(name==="help"?"nav-controls":name==="settings"?"nav-settings":"nav-game"));
-    if(name==="pause"){
-      paragraph(game.level.name);btn("Resume Journey",()=>game.resume(),true);
-      btn("Retry Checkpoint",()=>game.restart());btn("Return to Title",()=>game.title());
-    }else if(name==="dead"){
-      paragraph(game.bossRetry?"The arena shrine still burns.":"The checkpoint flame still burns.");btn(game.bossRetry?"Retry Boss":"Retry Checkpoint",()=>game.restart(),true);btn("Return to Title",()=>game.title());
-    }else if(name==="victory"){
-      paragraph("The Hollow King falls. Dawn returns to the kingdom.");
-      paragraph(game.coins+" coins collected  ·  "+game.totalKills+" foes defeated");
-      btn("Begin a New Journey",()=>game.start(),true);btn("Return to Title",()=>game.title());
-    }else if(name==="help"){
-      paragraph("Travel east. Sword shrines heal and save your journey. Each arena shrine gives you an immediate boss retry.");
-      const help=document.createElement("div");help.className="help-list";
-      for(const [key,label] of [["A / D","Move · tap twice to sprint"],["R + move","Hold to sprint"],["Space","Jump · press again in air"],["Shift","Roll on the ground"],["WASD + Shift","Air dash in held direction"],["J / LMB","Slash · chain three cuts"],["K","Heavy attack"],["S + K","Launch · jump to follow"],["J in air","Aerial slash"],["S + J","Slide on ground · dive in air"],["F","Parry just before impact"],["L","Release full Hollow Fury"],["Esc","Pause / resume"]]){
-        const row=document.createElement("div"),k=document.createElement("kbd");k.textContent=key;row.append(k,label);help.appendChild(row);
-      }
-      $("dialog-content").appendChild(help);
-      paragraph("Build Fury with sword hits, uninterrupted combos and perfect parries. Gold glints mark parryable attacks. Jump shockwaves, leave marked ground and seek the turquoise light during Crownfall.");
-      btn("Got It",leavePanel,true);
-    }else if(name==="settings"){
-      const options=[["volume","Master volume","range"],["music","Background music","checkbox"],["mute","Mute all audio","checkbox"],["motion","Screen shake & flashes","checkbox"]];
-      for(const [key,title,type] of options){
-        const label=document.createElement("label"),i=document.createElement("input");label.className="option";label.append(title);i.id="setting-"+key;i.type=type;
-        if(type==="range"){i.min=0;i.max=100;i.value=Math.round(sound.volume*100);i.oninput=()=>setVolume(i.value);}
-        else{i.checked=key==="mute"?sound.muted:sound[key];i.onchange=()=>{sound.unlock();sound[key==="mute"?"muted":key]=i.checked;sound.apply();syncAudio();};}
-        label.append(i);$("dialog-content").appendChild(label);
-      }
-      syncAudio();btn("Done",leavePanel,true);
+  function option(label,id,type,initial,update){
+    const row=document.createElement("label"),field=document.createElement("input");
+    row.className="option";row.append(label,field);field.type=type;field.id="setting-"+id;
+    if(type==="range"){
+      field.min=0;field.max=100;field.value=Math.round(initial*100);
+      const sync=()=>field.style.setProperty("--fill",field.value+"%");
+      field.oninput=()=>{sync();update(Number(field.value));};sync();
+    }else{
+      field.checked=initial;field.onchange=()=>update(field.checked);
     }
-    const target=$("dialog-content").querySelector(".gold-button")||$("dialog-close");target.focus({preventScroll:true});
+    $("dialog-content").appendChild(row);
+  }
+  function settings(){
+    option("Master volume","volume","range",sound.volume,setVolume);
+    option("Sound effects","effects","range",sound.effects,v=>{sound.unlock();sound.effects=v/100;sound.apply();});
+    for(const [id,title] of [["music","Background music"],["mute","Mute all audio"],["motion","Screen shake & flashes"]]){
+      const field=id==="mute"?"muted":id;
+      option(title,id,"checkbox",sound[field],v=>{
+        sound.unlock();sound[field]=v;sound.apply();syncAudio();
+        $("game").classList.toggle("still",!sound.motion);
+      });
+    }
+    for(const [id,title] of [["hints","Combat tips"],["hold","Hold slash to chain attacks"],["assist","Assist · 40% less damage, easier parries"]]){
+      option(title,id,"checkbox",prefs[id],v=>{
+        prefs[id]=v;syncKeys();try{localStorage.setItem("hk-options",JSON.stringify(prefs));}catch{}
+      });
+    }
+    syncAudio();btn("Change keys",()=>panel("keys"));btn("Done",leavePanel,true);
+  }
+  function bindings(){
+    paragraph("Select an action, then press a key. Shared bindings swap. Arrows and right Shift stay available.");
+    const grid=document.createElement("div");grid.className="bindings";$("dialog-content").appendChild(grid);
+    for(const {code,label} of keys.actions){
+      const b=btn(label,()=>{
+        binding=code;
+        $("capture").textContent="Press a key for "+label.toLowerCase()+" or Esc to cancel.";
+        $("capture").scrollIntoView({block:"nearest"});
+      });
+      const k=document.createElement("kbd");k.textContent=key(code);b.dataset.bind=code;b.appendChild(k);grid.appendChild(b);
+    }
+    const status=document.createElement("p");status.id="capture";status.setAttribute("role","status");$("dialog-content").appendChild(status);
+    btn("Restore default keys",()=>{keys.reset();syncKeys();panel("keys");});
+    btn("Done",leavePanel,true);
+  }
+  function guide(){
+    paragraph("Follow the gold diamonds. Defeat marked foes or slash a bell to break a seal. A bell also strikes nearby enemies.");
+    const help=document.createElement("div");help.className="help-list";
+    const down=key("KeyS")+" + ";
+    const rows=[
+      [key("KeyA")+" / "+key("KeyD"),"Move · tap twice to sprint"],[key("KeyR")+" + move","Hold to sprint"],
+      [key("Space"),"Jump · again in air"],[key("ShiftLeft"),"Roll or air dash"],
+      [key("KeyJ")+" / LMB","Slash · chain three cuts"],[key("KeyK"),"Heavy · break guard"],
+      [down+key("KeyK"),"Launch · jump to follow"],[down+key("KeyJ"),"Slide under arrows"],
+      [key("KeyJ")+" in air","Aerial slash"],[key("KeyK")+" in air","Plunge"],
+      [key("KeyF"),"Parry or reflect an arrow"],[key("KeyL"),"Unleash full Fury"],
+      [key("KeyW")+" / "+key("KeyS"),"Aim dash up / down"],["Esc","Pause / resume"]
+    ];
+    for(const [name,label] of rows){
+      const row=document.createElement("div"),k=document.createElement("kbd");k.textContent=name;row.append(k,label);help.appendChild(row);
+    }
+    $("dialog-content").appendChild(help);
+    paragraph("Optional feats earn 3 gold. At 12 gold, a ward blocks the next hit. Extra gold builds Fury. A sword shrine saves your rune for the rest of the journey.");
+    paragraph("Parry at the gold spark, dodge a red cross and attack under the twin chevrons. Hits and parries build Fury. Cast it near enemies for four protected cuts.");
+    btn("Change keys",()=>panel("keys"));btn("Got it",leavePanel,true);
+  }
+  function panel(name){
+    page=name;binding=null;$("overlay").hidden=false;$("dialog-content").replaceChildren();
+    $("overlay").className="overlay "+name+"-guide";document.querySelector(".dialog").scrollTop=0;
+    $("dialog-title").textContent=({help:"How to Play",settings:"Settings",keys:"Keyboard",pause:"Journey Paused",
+      dead:"You Have Fallen",victory:"The Kingdom Awakens",forge:"Choose a Rune",fresh:"Begin Again?"})[name];
+    $("dialog-close").hidden=["dead","victory","forge"].includes(name);
+    for(const id of ["nav-game","nav-controls","nav-settings"])$(id).classList.toggle("active",id===(name==="help"?"nav-controls":name==="settings"||name==="keys"?"nav-settings":"nav-game"));
+    if(name==="pause"){
+      paragraph(game.level.name+" · "+game.sealIndex+" of "+game.level.seals.length+" seals broken");
+      if(game.runes.size)paragraph(HK.Road.runes.flat().filter(r=>game.runes.has(r.id)).map(r=>r.name).join("  ·  "));
+      if(!storage)paragraph("Browser storage unavailable. Checkpoints last until this tab closes.");
+      btn("Resume Journey",()=>game.resume(),true);
+      btn("How to Play",()=>openPanel("help"));btn("Settings",()=>openPanel("settings"));
+      btn(game.bossRetry?"Retry Boss":"Retry Checkpoint",()=>game.restart());btn("Return to Title",()=>game.title());
+    }else if(name==="forge"){
+      paragraph("Health restored. Keep one technique for the rest of this journey.");
+      const row=document.createElement("div");row.className="rune-choices";$("dialog-content").appendChild(row);
+      for(const rune of HK.Road.runes[game.level.index]){
+        const b=btn("",()=>HK.Road.choose(game,rune.id)),title=document.createElement("strong"),desc=document.createElement("span");
+        const sprite=document.createElement("canvas");sprite.width=24;sprite.height=26;
+        HK.runeIcon(sprite,rune.id);
+        title.textContent=rune.name;desc.textContent=rune.detail;
+        b.append(sprite,title,desc);row.appendChild(b);
+      }
+    }else if(name==="fresh"){
+      paragraph("Starting over will replace your saved checkpoint in "+HK.levels[saved.zone].name+".");
+      btn("Keep My Save",leavePanel,true);btn("Start a New Journey",()=>{sound.unlock();game.start();});
+    }else if(name==="dead"){
+      paragraph(HK.Guide.failure(game));btn(game.bossRetry?"Retry Boss":"Retry Checkpoint",()=>game.restart(),true);
+      btn("Settings",()=>openPanel("settings"));btn("Return to Title",()=>game.title());
+    }else if(name==="victory"){
+      paragraph(game.feats+" / "+HK.levels.reduce((n,l)=>n+l.seals.length,0)+" feats  ·  "+game.coins+" gold  ·  "+game.totalKills+" foes defeated");
+      paragraph(HK.Road.runes.flat().filter(r=>game.runes.has(r.id)).map(r=>r.name).join("  ·  "));
+      btn("Begin a New Journey",()=>game.start(),true);btn("Return to Title",()=>game.title());
+    }else if(name==="help")guide();
+    else if(name==="settings")settings();
+    else if(name==="keys")bindings();
+    const target=$("dialog-content").querySelector("button,input")||$("dialog-close");target.focus({preventScroll:true});
   }
   function begin(){sound.unlock();sound.play("start");game.start(saved);}
+  $("new-run").onclick=()=>openPanel("fresh");
   $("start").onclick=begin;$("title-help").onclick=()=>openPanel("help");$("nav-controls").onclick=()=>openPanel("help");$("nav-settings").onclick=()=>openPanel("settings");
   $("all-moves").onclick=()=>openPanel("help");
   $("nav-game").onclick=()=>{if(page==="help"||page==="settings")leavePanel();else if(game.mode==="pause")game.resume();$("game").scrollIntoView({block:"nearest"});};
@@ -131,24 +223,48 @@
   }
   function syncFull(){const full=!!document.fullscreenElement||$("game").classList.contains("theater");$("fullscreen").querySelector("span").textContent=full?"Exit fullscreen":"Fullscreen";icon($("fullscreen").querySelector("i"),full?"shrink":"expand");$("fullscreen").setAttribute("aria-label",full?"Exit fullscreen":"Fullscreen");}
   $("fullscreen").onclick=fullscreen;document.addEventListener("fullscreenchange",syncFull);
-  const gameKeys=new Set(["KeyA","KeyD","KeyW","KeyS","KeyJ","KeyK","KeyF","KeyL","KeyR","Space","ShiftLeft","ShiftRight","ArrowLeft","ArrowRight","ArrowUp","ArrowDown"]);
   window.addEventListener("keydown",e=>{
-    if(e.code==="Escape" && !e.repeat){
-      e.preventDefault();
+    if(e.ctrlKey || e.metaKey || e.altKey || e.isComposing)return;
+    if(binding){
+      e.preventDefault();if(e.repeat)return;
+      const previous=binding,why=e.code==="Escape"?"":keys.bind(binding,e.code);
+      if(why){$("capture").textContent=why;return;}
+      syncKeys();panel("keys");document.querySelector('[data-bind="'+previous+'"]').focus();return;
+    }
+    if(e.code==="Escape"){
+      e.preventDefault();if(e.repeat)return;
       if($("game").classList.contains("theater")){$("game").classList.remove("theater");syncFull();}
       if(page)leavePanel();else if(game.mode==="play")game.pause();return;
     }
-    if(page && e.key==="Tab"){
+    if(page){
       const focusables=[...$("overlay").querySelectorAll("button:not([hidden]),input")];
-      if(e.shiftKey && document.activeElement===focusables[0]){e.preventDefault();focusables.at(-1).focus();}
-      else if(!e.shiftKey && document.activeElement===focusables.at(-1)){e.preventDefault();focusables[0].focus();}return;
+      if(e.key==="Tab"){
+        if(e.shiftKey && document.activeElement===focusables[0]){e.preventDefault();focusables.at(-1).focus();}
+        else if(!e.shiftKey && document.activeElement===focusables.at(-1)){e.preventDefault();focusables[0].focus();}
+      }else if(e.code.startsWith("Arrow") && e.target.type!=="range"){
+        const dir=e.code==="ArrowDown"||e.code==="ArrowRight"?1:-1;
+        const list=focusables.filter(b=>b!==$("dialog-close"));
+        e.preventDefault();list[(list.indexOf(document.activeElement)+list.length+dir)%list.length]?.focus();
+      }
+      return;
     }
+    if(game.mode==="title" && ["ArrowUp","ArrowDown"].includes(e.code)){
+      const list=[...document.querySelectorAll(".journey-buttons button:not([hidden])")];
+      const i=list.indexOf(document.activeElement);
+      if(i>=0){e.preventDefault();list[(i+(e.code==="ArrowUp"?-1:1)+list.length)%list.length].focus();}
+      return;
+    }
+    const logical=keys.resolve(e.code);
     const adjustsRange=e.target.type==="range" && e.code.startsWith("Arrow");
-    if(game.mode==="play" && gameKeys.has(e.code) && !adjustsRange && !(e.code==="Space" && e.target.tagName==="BUTTON")){
-      e.preventDefault();if(!e.repeat)game.press(e.code);
+    if(game.mode==="play" && logical && !adjustsRange && !(e.code==="Space" && e.target.tagName==="BUTTON")){
+      if(e.code!=="ShiftLeft" && e.code!=="ShiftRight")e.preventDefault();
+      if(!e.repeat)game.press(logical);
     }
   });
-  window.addEventListener("keyup",e=>game.release(e.code));
+  window.addEventListener("keyup",e=>{
+    const action=keys.resolve(e.code);
+    if(action && game.keys.has(action))game.release(action);
+  });
   $("world").addEventListener("pointerdown",e=>{if(e.button===0){e.preventDefault();$("world").focus({preventScroll:true});game.press("Mouse0");}});
   window.addEventListener("pointerup",()=>game.release("Mouse0"));
   document.querySelectorAll("[data-key]").forEach(b=>{
@@ -158,7 +274,9 @@
   function suspend(){if(game.mode==="play")game.pause();game.keys.clear();}
   window.addEventListener("blur",suspend);document.addEventListener("visibilitychange",()=>{if(document.hidden)suspend();});
   window.addEventListener("pointerdown",()=>sound.unlock(),{once:true});window.addEventListener("keydown",()=>sound.unlock(),{once:true});
-  syncSave();syncAudio();
+  syncSave();syncKeys();syncAudio();
+  $("game").classList.toggle("still",!sound.motion);
+  if(document.activeElement===document.body)$("start").focus({preventScroll:true});
   const embers=$("embers"),ec=embers.getContext("2d");embers.width=720;embers.height=304;
   function titleAnimation(t){
     ec.clearRect(0,0,720,304);
@@ -172,7 +290,8 @@
   }
   const hpFill=document.querySelector(".health b"),stFill=document.querySelector(".stamina b"),bossFill=document.querySelector(".boss b");
   function hud(){
-    const p=game.player;hpFill.style.width=p.hp+"%";stFill.style.width=p.stamina+"%";$("coins").textContent=game.coins;
+    const p=game.player;hpFill.style.width=p.hp+"%";stFill.style.width=p.stamina+"%";
+    HK.Guide.route(game,keys,prefs.hints);
     hpFill.parentElement.setAttribute("aria-valuenow",p.hp);stFill.parentElement.setAttribute("aria-valuenow",Math.round(p.stamina));
     const meter=document.querySelector(".fury-bar");meter.firstElementChild.style.width=p.energy+"%";meter.setAttribute("aria-valuenow",p.energy);
     const ready=p.energy===100;
@@ -189,7 +308,7 @@
       cue.textContent=tactic;
     }
   }
-  let prev=performance.now(),acc=0,lastHud=-100,titleTime=0;
+  let prev=performance.now(),acc=0,lastHud=-100,titleTime=0,painted="";
   function frame(now){
     const elapsed=Math.min((now-prev)/1000,.085);prev=now;
     if(game.mode==="play"){
@@ -197,8 +316,15 @@
       while(acc>=1/120){game.step(1/120);acc-=1/120;}
     }else acc=0;
     if(game.mode==="title"){
-      if(!document.hidden){titleTime+=elapsed;titleAnimation(titleTime);}
-    }else if(!document.hidden){art.draw(game,sound.motion);if(now-lastHud>=47){hud();lastHud=now;}}
+      if(!document.hidden){
+        if(sound.motion)titleTime+=elapsed;
+        titleAnimation(titleTime);
+      }
+    }else if(!document.hidden && (game.mode==="play" || game.mode!==painted)){
+      art.draw(game,sound.motion);
+      if(now-lastHud>=47 || game.mode!==painted){hud();lastHud=now;}
+    }
+    painted=game.mode;
     sound.update(game.mode==="title"?0:game.level.index,game.arena?game.boss:null,game.mode,game);
     requestAnimationFrame(frame);
   }

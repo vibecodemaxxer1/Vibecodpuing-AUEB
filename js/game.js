@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-  const {W, H, clamp, approach, levels, kinds} = HK;
+  const {W, H, clamp, approach, levels, kinds, Road} = HK;
   const swings = [
     {wind:.085, active:.115, total:.295, reach:47, damage:22, push:101},
     {wind:.065, active:.135, total:.31, reach:53, damage:26, push:128},
@@ -34,8 +34,9 @@
     emit(name,...args) { this.events[name]?.(...args); }
     start(saved) {
       this.checkpoint=null;
-      if (saved && [1,2].includes(saved.version) && levels[saved.zone] && Array.isArray(saved.killed) && Array.isArray(saved.taken)) {
-        this.checkpoint=saved;this.restart();return;
+      const restored=Road.restore(saved);
+      if (restored) {
+        this.checkpoint=restored;this.restart();return;
       }
       this.coins=0;this.totalKills=0;
       this.load(0,70);
@@ -44,7 +45,9 @@
     load(zone,x,saved=null) {
       this.level=levels[zone];this.killed=new Set(saved?.killed || []);this.taken=new Set(saved?.taken || []);
       const energy=saved?.energy ?? (zone>0?this.player?.energy:0) ?? 0;
+      const previous=saved || (zone?this.player:null);
       this.player={x,y:250,vx:0,vy:0,w:14,h:31,dir:1,hp:100,stamina:100,grounded:true,coyote:.1,
+        gold:previous?.gold??0,ward:!!previous?.ward,counter:0,buffer:null,galeHits:new Set(),
         jumpBuffer:0,attack:null,queue:null,combo:0,chain:0,roll:0,rollCool:0,invuln:.8,hurt:0,
         regenDelay:0,step:0,stride:0,safeX:x,groundY:250,airJump:true,airDash:true,dash:0,dashX:0,dashY:0,
         sprint:0,lastDir:0,lastTap:-1,parry:0,parryCool:0,energy:clamp(energy,0,100),fury:0,furyHits:0,
@@ -53,7 +56,7 @@
         const k=kinds[type];
         return {id,type,x:ex,y:ey||250,home:ex,homeY:ey||250,h:k.height,w:k.width,hp:k.hp,max:k.hp,
           vx:0,vy:0,dir:-1,state:"idle",timer:0,duration:1,cool:.45,flash:0,grounded:true,dead:this.killed.has(id),
-          stride:id,phase:1,pattern:0,move:"swipe",didHit:false,engaged:false};
+          stride:id,phase:1,pattern:0,move:"swipe",didHit:false,engaged:false,broken:0};
       });
       this.boss=this.enemies.at(-1);
       this.items=this.level.loot.map(([lx,ly,type],id)=>({id,x:lx,y:ly,type:type||"coin",value:1}));
@@ -61,13 +64,15 @@
       this.projectiles=[];this.particles=[];this.freeze=0;this.shake=0;this.flash=0;
       this.arena=false;this.bossDead=0;this.bossRetry=!!saved?.bossRetry;this.hazards=[];this.slow=0;
       this.echoes=[];this.zoneDelay=.4;this.checkpointLit=x>=this.level.checkpoint;
+      Road.load(this,x,saved);
       this.camera=clamp(x-W*.32,0,this.level.length-W);this.camY=0;
       this.keys.clear();this.mode="play";this.emit("mode","play");
       this.notice(this.level.name,2.4);
       if(this.bossRetry)HK.Boss.enter(this,true);
     }
     save(x) {
-      this.checkpoint={version:2, zone:this.level.index,x,coins:this.coins,totalKills:this.totalKills,energy:this.player.energy,bossRetry:this.bossRetry,
+      this.checkpoint={version:3, zone:this.level.index,x,coins:this.coins,totalKills:this.totalKills,energy:this.player.energy,bossRetry:this.bossRetry,
+        gold:this.player.gold,ward:this.player.ward,runes:[...this.runes],feats:this.feats,
         killed:[...this.killed],taken:[...this.taken]};
       this.emit("save",this.checkpoint);
     }
@@ -94,9 +99,9 @@
       if(key==="Space" || key==="ArrowUp"){p.jumpBuffer=.16;p.jumpCut=false;}
       if(key==="KeyJ" || key==="Mouse0") this.queueAttack(false);
       if(key==="KeyK") this.queueAttack(true);
-      if(key==="ShiftLeft" || key==="ShiftRight") this.dodge();
-      if(key==="KeyF")this.parry();
-      if(key==="KeyL")this.fury();
+      if(key==="ShiftLeft" || key==="ShiftRight")this.defend("dodge");
+      if(key==="KeyF")this.defend("parry");
+      if(key==="KeyL")this.defend("fury");
       const dir=["KeyA","ArrowLeft"].includes(key)?-1:["KeyD","ArrowRight"].includes(key)?1:0;
       if(dir){if(dir===p.lastDir && this.time-p.lastTap<.27)p.sprint=dir;p.lastDir=dir;p.lastTap=this.time;}
     }
@@ -111,36 +116,46 @@
       const p=this.player;if(p.stamina<amount)return false;
       p.stamina-=amount;p.regenDelay=.36;return true;
     }
+    // A short buffer carries a tap across attack recovery and hit-stop.
+    defend(action) {
+      const p=this.player;
+      if(action==="fury" && p.energy<100){this.notice("Fury needs a full meter",.9);return;}
+      p.buffer={action,ttl:.13};
+      if(this[action]())p.buffer=null;
+    }
     dodge() {
       const p=this.player;
-      if(p.fury>0 || p.dash>0)return;
+      if(p.fury>0 || p.dash>0 || p.parry>0)return;
       if(!p.grounded){
         if(!p.airDash || p.hurt>.13 || !this.spend(17))return;
         const vertical=Number(this.down())-Number(this.keys.has("KeyW")||this.keys.has("ArrowUp"));
         const horizontal=this.direction() || (vertical?0:p.dir),length=Math.hypot(horizontal,vertical);
         p.airDash=false;p.dash=.175;p.dashX=horizontal/length;p.dashY=vertical/length;
         if(horizontal)p.dir=horizontal;p.attack=null;p.queue=null;p.invuln=Math.max(p.invuln,.14);
-        this.emit("sound","dash");this.burst(p.x,p.y-13,9,"fury",.6);return;
+        p.galeHits.clear();this.emit("sound","dash");this.burst(p.x,p.y-13,9,"fury",.6);return true;
       }
       if(p.rollCool>0 || p.hurt>.14 || (p.attack && p.attack.time<p.attack.spec.wind+p.attack.spec.active) || !this.spend(23))return;
       p.attack=null;p.queue=null;p.roll=.34;p.rollCool=.54;p.invuln=Math.max(.31,p.invuln);
       const dir=this.direction();if(dir)p.dir=dir;
-      p.vx=p.dir*269;this.emit("sound","roll");this.burst(p.x,p.y-2,7,"dust",.8);
+      p.galeHits.clear();p.vx=p.dir*269;this.emit("sound","roll");this.burst(p.x,p.y-2,7,"dust",.8);return true;
     }
     down(){return this.keys.has("KeyS")||this.keys.has("ArrowDown");}
     parry(){
       const p=this.player;
       if(p.parryCool || p.roll || p.dash || p.hurt || p.fury || (p.attack && p.attack.time<p.attack.spec.wind))return;
-      p.parry=.145;p.parryCool=.48;p.attack=null;p.queue=null;
+      p.parry=this.assist?.215:.145;p.parryCool=.48;p.attack=null;p.queue=null;
       if(this.direction())p.dir=this.direction();
-      this.emit("sound","guard");
+      this.emit("sound","guard");return true;
     }
     fury(){
       const p=this.player;
       if(p.energy<100 || p.fury || p.hurt>.12)return;
+      if(this.arena && ["roar","entrance"].includes(this.boss.state))return;
+      if(!this.enemies.some(e=>!e.dead && (this.arena?e===this.boss:e!==this.boss) &&
+          Math.hypot(e.x-p.x,(e.y-e.h*.5)-(p.y-16))<=123))return;
       p.energy=0;p.fury=.70;p.furyHits=0;p.attack=null;p.queue=null;p.roll=0;p.dash=0;p.parry=0;
       p.invuln=.73;this.slow=.27;this.freeze=.035;this.shake=2.2;
-      this.burst(p.x,p.y-19,25,"fury",1.3);this.emit("sound","fury");
+      this.burst(p.x,p.y-19,25,"fury",1.3);this.emit("sound","fury");return true;
     }
     addEnergy(amount){
       const p=this.player,old=p.energy;p.energy=Math.min(100,p.energy+amount);
@@ -155,8 +170,8 @@
     queueAttack(heavy) {
       const p=this.player;
       if(p.fury)return;
-      if(p.attack || p.roll>.025 || p.hurt>0 || p.dash>.055){
-        const ttl=p.attack ? p.attack.spec.total-p.attack.time+.12 : .26;
+      if(p.attack || p.roll>.025 || p.hurt>0 || p.dash>.055 || p.parry){
+        const ttl=p.attack ? p.attack.spec.total-p.attack.time+.12 : Math.max(.26,p.roll+.09);
         p.queue={heavy,down:this.down(),ttl};return;
       }
       this.startAttack(heavy,this.down());
@@ -219,10 +234,8 @@
       const minCam=this.arena?this.level.length-W:0;
       const target=clamp(p.x-W*.42+clamp(p.vx*.21,-46,46),minCam,this.level.length-W);
       this.camera+=(target-this.camera)*(1-Math.exp(-dt*(this.arena?7:6.7)));
-      if(!this.checkpointLit && Math.abs(p.x-this.level.checkpoint)<31 && p.grounded){
-        this.checkpointLit=true;p.hp=100;p.stamina=100;this.save(this.level.checkpoint);
-        this.burst(p.x,p.y-18,20,"gold");this.notice("Checkpoint kindled · Health restored",2.4);this.emit("sound","checkpoint");
-      }
+      Road.step(this,dt);
+      if(this.mode!=="play")return;
       if(!this.bossRetry && !this.boss.dead && p.x>=this.level.antechamber){
         this.bossRetry=true;p.hp=100;p.stamina=100;this.save(this.level.antechamber);
         this.notice("Arena shrine kindled",1.15);this.emit("sound","checkpoint");
@@ -245,16 +258,30 @@
     updatePlayer(dt) {
       const p=this.player;
       p.previousX=p.x;p.previousY=p.y;
-      for(const k of ["roll","rollCool","invuln","hurt","regenDelay","chain","jumpBuffer","coyote","dash","parry","parryCool","streakTime"])p[k]=Math.max(0,p[k]-dt);
+      for(const k of ["roll","rollCool","invuln","hurt","regenDelay","chain","jumpBuffer","coyote","dash","parry","parryCool","streakTime","counter"])p[k]=Math.max(0,p[k]-dt);
+      if(p.buffer){
+        const b=p.buffer;
+        if(this[b.action]())p.buffer=null;
+        else if((b.ttl-=dt)<=0){
+          if(b.action==="fury")this.notice("Move closer to unleash Fury",1);
+          p.buffer=null;
+        }
+      }
       if(!p.streakTime)p.streak=0;
       if(p.fury){
         p.fury=Math.max(0,p.fury-dt);
         const beat=Math.min(4,Math.floor((.7-p.fury+.025)/.16));
         if(beat>p.furyHits){
-          p.furyHits=beat;this.echoes.push({x:p.x,y:p.y-18,angle:beat*1.52,life:.21,kind:"fury"});
+          p.furyHits=beat;this.echoes.push({x:p.x,y:p.y-18,angle:beat*1.52,life:.21,kind:"fury",beat});
           this.burst(p.x,p.y-17,10,"fury",.9);this.emit("sound","furyCut",beat);
-          for(const e of this.enemies)if(!e.dead && Math.hypot(e.x-p.x,(e.y-e.h*.5)-(p.y-16))<99)
-            this.hitEnemy(e,{kind:"fury",index:3,spec:{damage:HK.Boss.isBoss(e)?11:27,push:30}});
+          const final=beat===4, eclipse=final && this.runes.has("eclipse");
+          if(final && this.runes.has("dawn")){p.hp=Math.min(100,p.hp+30);p.stamina=100;this.burst(p.x,p.y,14,"heal");}
+          if(eclipse)this.projectiles=this.projectiles.filter(b=>b.friendly || Math.hypot(b.x-p.x,b.y-p.y+16)>154);
+          for(const e of this.enemies)if(!e.dead && Math.hypot(e.x-p.x,(e.y-e.h*.5)-(p.y-16))<=(final?154:123)){
+            const damage=HK.Boss.isBoss(e)?(final?36:12):(final?60:26);
+            this.hitEnemy(e,{kind:"fury",index:3,spec:{damage:damage+(eclipse?36:0),push:final?225:10}});
+          }
+          if(final){this.freeze=.07;this.shake=3.1;}
         }
       }
       if(p.queue && (p.queue.ttl-=dt)<=0)p.queue=null;
@@ -285,11 +312,19 @@
       this.physics(p,dt,p.dash?0:810);
       p.lean=approach(p.lean,Math.min(1,Math.abs(p.vx)/202),dt*8);
       p.airPose=approach(p.airPose,p.grounded?0:1,dt*10);
-      p.x=clamp(p.x,this.arena?this.level.arenaLeft+4:10,this.level.length-18);
+      p.x=clamp(p.x,this.arena?this.level.arenaLeft+4:10,this.seal?this.seal.gate-13:this.level.length-18);
+      if((p.dash || p.roll) && this.runes.has("gale")){
+        for(const e of this.enemies){
+          if(e.dead || p.galeHits.has(e.id) || Math.abs(e.x-p.x)>e.w*.5+10 || p.y<e.y-e.h || p.y>e.y+24)continue;
+          p.galeHits.add(e.id);
+          this.hitEnemy(e,{kind:"gale",index:0,spec:{damage:16,push:18},bonus:true});
+        }
+      }
       if(p.grounded && !wasGround){
         p.airJump=p.airDash=true;p.dash=0;
         if(p.attack?.kind==="plunge"){
           p.attack.landed=true;p.attack.time=p.attack.spec.wind;
+          if(this.runes.has("dive"))Road.pulse(this,p.x,p.y-10,104,30,"dive");
           this.shake=2;this.burst(p.x,p.y,15,"dust",1.3);this.emit("sound","slam");
         }
       }
@@ -309,34 +344,54 @@
         a.time+=dt;
         if(a.time>=a.spec.wind && !a.swung){a.swung=true;this.emit("sound",a.index===3?"heavy":"swing",a.index);p.vx+=p.dir*(a.index>=2?116:79);}
         if(a.time>=a.spec.wind && a.time<=a.spec.wind+a.spec.active){
+          Road.ring(this,a);
           for(const e of this.enemies){
             const dx=(e.x-p.x)*p.dir;
             const plunge=a.kind==="plunge",reach=plunge && !a.landed?18:a.spec.reach;
             if(e.dead || a.hits.has(e.id) || (plunge?Math.abs(dx)>reach+e.w*.5:dx<-(e.w*.5+4)||dx>reach+e.w*.5) ||
               e.y-e.h>p.y+(plunge?9:-2) || e.y<p.y-p.h-9)continue;
             a.hits.add(e.id);this.hitEnemy(e,a);
+            if(a.hits.size>=2)Road.feat(this,"multi");
+          }
+          if(a.kind==="ground" && a.index===2 && a.hits.size && !a.echo && this.runes.has("echo")){
+            a.echo=true;Road.pulse(this,p.x+p.dir*34,p.y-15,68,22,"echo");
           }
         }
         if(a.time>=a.spec.total || a.landed && a.time>.22){p.attack=null;p.chain=a.kind==="ground"?.42:0;}
       }
-      if(!p.attack && p.queue && !p.hurt && p.roll<.025 && p.dash<.055){const q=p.queue;p.queue=null;this.startAttack(q.heavy,q.down);}
+      if(!p.attack && p.queue && !p.hurt && !p.parry && p.roll<.025 && p.dash<.055){const q=p.queue;p.queue=null;this.startAttack(q.heavy,q.down);}
+      if(this.holdAttack && (this.keys.has("KeyJ") || this.keys.has("Mouse0")) &&
+        !p.attack && !p.queue && !p.roll && !p.dash && !p.fury && !p.parry && !p.hurt && !this.down())this.startAttack(false,false);
     }
     hitEnemy(e,a) {
       const p=this.player,heavy=a.index>=2,boss=HK.Boss.isBoss(e),fury=a.kind==="fury";
-      if(e.dead || boss && (!this.arena || e.state==="entrance" || e.state==="roar"))return;
+      if(e.dead || (this.seal && e.home>this.seal.gate) || (this.arena && !boss) ||
+        boss && (!this.arena || e.state==="entrance" || e.state==="roar"))return;
       if(e.move==="guard" && e.state==="strike" && !fury){
         e.sequence=[];HK.Boss.begin(this,e,"riposte");this.emit("sound","block");return;
       }
-      const guard=e.type==="knight" && e.dir!==p.dir && !heavy && e.state!=="recover" && e.state!=="stagger";
+      const shield=e.type==="knight" && !e.broken && (p.x-e.x)*e.dir>=-3 && !["recover","stagger","strike"].includes(e.state);
+      const guard=shield && !heavy;
+      if(shield && heavy){
+        e.broken=1.5;this.emit("sound","break");this.burst(e.x,e.y-25,12,"metal");
+        Road.feat(this,"break");
+      }
       const exposed=HK.Boss.exposed(e);
       const braced=boss && !fury && !exposed && (p.x-e.x)*e.dir>=-3;
-      const multiplier=guard?.48:boss&&!fury?(exposed?1.20:braced?.43:.86):1;
-      const damage=Math.max(1,Math.round(a.spec.damage*multiplier));
+      const multiplier=guard?.48:boss&&!fury?(exposed?1.30:braced?(a.index===3?.63:.21):.86):1;
+      const riposte=p.counter && !a.bonus && !fury;
+      const damage=Math.max(1,Math.round(a.spec.damage*multiplier))+(riposte?42:0);
+      if(riposte){p.counter=0;this.burst(e.x,e.y-e.h*.5,16,"fury");}
       e.hp-=damage;e.flash=.12;
-      if(!fury){p.streak++;p.streakTime=1.65;this.addEnergy((heavy?10:6)+Math.min(5,Math.floor(p.streak/3)*2));}
+      if(!fury && !a.bonus){
+        p.streak++;p.streakTime=1.65;
+        if(p.streak>=3)Road.feat(this,"combo");
+        Road.feat(this,a.kind);
+        this.addEnergy(braced?(a.index===3?5:1):guard?2:(heavy?10:6)+Math.min(5,Math.floor(p.streak/3)*2));
+      }else if(a.kind==="gale")this.addEnergy(6);
       this.emit("sound",guard||braced?"block":"hit");
       this.burst(e.x-p.dir*5,e.y-e.h*.55,heavy?17:10,guard||braced?"metal":"hit",heavy?1.2:.88);
-      this.freeze=fury?.016:heavy?.052:.025;this.shake=heavy?2.6:.85;
+      this.freeze=Math.max(this.freeze,fury?.016:heavy?.052:.025);this.shake=Math.max(this.shake,heavy?2.6:.85);
       if(e.hp<=0){
         e.dead=true;this.killed.add(e.id);this.totalKills++;
         this.burst(e.x,e.y-15,18,e.type==="skeleton"?"bone":"dust",1.25);
@@ -362,14 +417,23 @@
     hurt(damage,dir,force=false,source=null,parryable=true) {
       const p=this.player;
       if(!force && parryable && p.parry>0 && this.mode==="play"){
+        Road.feat(this,"parry");
+        if(this.runes.has("return"))p.counter=3;
         p.parry=0;p.parryCool=.13;p.invuln=.22;p.stamina=Math.min(100,p.stamina+14);
         p.streak++;p.streakTime=1.65;this.addEnergy(18);this.freeze=.055;this.shake=1.8;
         if(source && !source.dead && !(source.move==="vault" && source.state==="strike")){
           source.sequence=[];source.vx=0;this.state(source,"stagger",HK.Boss.isBoss(source)?.68:.77);
         }
-        this.burst(p.x+p.dir*12,p.y-20,18,"fury");this.emit("sound","parry");this.notice("Perfect parry",.65);return;
+        this.burst(p.x+p.dir*12,p.y-20,18,"fury");this.emit("sound","parry");this.notice(p.counter?"Reversal · Strike now":"Perfect parry",.65);return;
       }
       if((p.invuln>0&&!force)||this.mode!=="play")return;
+      if(p.ward && !force){
+        p.ward=false;p.invuln=.68;this.burst(p.x,p.y-17,20,"gold");
+        this.emit("sound","ward");this.notice("Ward absorbed the hit",.95);return;
+      }
+      if(this.seal)this.seal.damaged=true;
+      if(this.assist)damage=Math.ceil(damage*.6);
+      this.lastHit=force?"fall":source===this.boss?source.move:source?.type||"trial";
       p.streak=0;p.streakTime=0;p.dash=0;p.parry=0;
       p.hp=Math.max(0,p.hp-damage);p.invuln=.82;p.hurt=.23;p.roll=0;p.attack=null;p.queue=null;p.chain=0;p.vx=dir*131;p.vy=-79;
       this.emit("sound","hurt");this.shake=2.7;this.flash=.19;this.burst(p.x,p.y-15,9,"hurt");
@@ -381,17 +445,19 @@
       for(const e of this.enemies){
         if(e.dead)continue;
         if(HK.Boss.isBoss(e)){HK.Boss.tick(this,e,dt);continue;}
-        if(this.arena || Math.abs(e.x-p.x)>W*.85 && e.state==="idle")continue;
+        if(this.arena || (this.seal && e.home>this.seal.gate) || Math.abs(e.x-p.x)>W*.85 && e.state==="idle")continue;
         const k=kinds[e.type],dx=p.x-e.x,dist=Math.abs(dx),toward=dx<0?-1:1;
-        e.flash=Math.max(0,e.flash-dt);e.cool-=dt;e.timer-=dt;
+        e.flash=Math.max(0,e.flash-dt);e.broken=Math.max(0,e.broken-dt);e.cool-=dt;e.timer-=dt;
         if(e.state==="idle"){
           const alert=dist<285 && Math.abs(p.y-e.y)<120;
           let walk=0;
           if(alert){
             e.dir=toward;
             const canReach=e.type==="archer" || Math.abs((p.y-p.h*.48)-(e.y-e.h*.47))<e.h*.62+8;
-            if(dist<k.range && canReach && e.cool<=0){
-              e.move=e.type==="archer"?"shoot":"swipe";
+            if(dist<(e.type==="goblin"?89:k.range) && canReach && e.cool<=0){
+              e.move=e.type==="archer"?"shoot":e.type==="goblin"?"pounce":"swipe";
+              if(e.move==="shoot")e.aim={x:p.x,y:p.y-19};
+              this.emit("sound","tell",e.type);
               e.pattern++;this.state(e,"wind",k.wind*(e.type==="knight" && e.pattern%2===0?1.19:1));e.vx=0;
             }else if(e.type==="archer")walk=dist<78?-toward:(dist>222?toward:0);
             else if(dist>k.range*.72)walk=toward;
@@ -404,12 +470,13 @@
           e.vx=0;
           if(e.timer<=0){
             if(e.move==="shoot"){
-              const sy=e.y-23,travel=Math.max(.35,dist/213);
-              this.projectiles.push({x:e.x+e.dir*12,y:sy,vx:e.dir*213,vy:clamp((p.y-19-sy)/travel,-110,100),kind:"arrow",life:2.1,damage:k.damage,source:e});
+              const sy=e.y-23,sx=e.x+e.dir*12,dx=e.aim.x-sx,dy=e.aim.y-sy,travel=Math.max(.08,Math.hypot(dx,dy)/213);
+              this.projectiles.push({x:sx,y:sy,vx:dx/travel,vy:dy/travel,kind:"arrow",life:2.1,damage:k.damage,source:e});
+              e.aim=null;
               this.emit("sound","arrow");this.state(e,"recover",.64);e.vx=-e.dir*57;
             }else{
-              this.state(e,"strike",.22);e.vx=e.dir*(e.type==="goblin"?156:76);
-              if(e.type==="goblin")e.vy=-94;
+              this.state(e,"strike",.24);e.vx=e.dir*(e.type==="goblin"?275:76);
+              if(e.type==="goblin")e.vy=-98;
               this.emit("sound","swing");
             }
           }
@@ -431,6 +498,7 @@
         }
         this.physics(e,dt);
         e.x=clamp(e.x,10,this.level.length-25);
+        if(this.seal)e.x=Math.min(e.x,this.seal.gate-17);
         if(e.y>H+65){e.x=e.home;e.y=e.homeY;e.vx=e.vy=0;e.state="idle";e.cool=.75;}
         e.stride+=Math.abs(e.vx)*dt*.14;
       }
@@ -445,12 +513,25 @@
         const px=p.previousX??p.x,py=p.previousY??p.y;
         const contact=boxEntry(ox-px,oy-py,dx-(p.x-px),dy-(p.y-py),-p.w*.55-r,-h-r,p.w*.55+r,2);
         let surface=Infinity;
+        if(b.friendly){
+          const target=b.source;
+          if(!target || target.dead)return false;
+          if(boxEntry(ox,oy,dx,dy,target.x-target.w*.5-3,target.y-target.h,target.x+target.w*.5+3,target.y)!==Infinity){
+            this.hitEnemy(target,{kind:"reflect",index:3,spec:{damage:46,push:50},bonus:true});return false;
+          }
+          return b.life>0;
+        }
         if(dy>0 && b.kind!=="wave")for(const s of this.level.solids){
           const crossing=(s.y-oy)/dy;
           if(crossing>=0 && crossing<=1 && ox+dx*crossing>=s.x && ox+dx*crossing<=s.x+s.w)surface=Math.min(surface,crossing);
         }
         if(contact!==Infinity && contact<=surface){
-          this.hurt(b.damage,Math.sign(b.vx),false,b.source,b.kind!=="wave");return false;
+          const reflect=b.kind==="arrow" && p.parry>0 && b.source && !b.source.dead;
+          this.hurt(b.damage,Math.sign(b.vx),false,b.source,b.kind!=="wave");
+          if(!reflect)return false;
+          const rx=b.source.x-b.x,ry=b.source.y-b.source.h*.5-b.y,rate=345/Math.max(1,Math.hypot(rx,ry));
+          Object.assign(b,{friendly:true,vx:rx*rate,vy:ry*rate,life:1.6});
+          Road.feat(this,"reflect");this.emit("sound","reflect");return true;
         }
         return surface===Infinity && b.life>0;
       });
@@ -464,7 +545,7 @@
         if(dist>20 || (i.type==="heal" && p.hp>=100))continue;
         this.taken.add(i.id);
         if(i.type==="heal"){const healing=Math.min(42,100-p.hp);p.hp+=healing;this.emit("sound","heal");this.notice("Healing draught · +"+healing+" health",1.5);}
-        else{this.coins+=i.value;this.emit("sound","coin");}
+        else{Road.gold(this,i.value);this.emit("sound","coin");}
         this.burst(i.x,i.y,7,i.type==="heal"?"heal":"gold",.65);
       }
     }

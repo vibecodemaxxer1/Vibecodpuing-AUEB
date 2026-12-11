@@ -75,6 +75,73 @@
     const w=Math.round(s.width*factor),h=Math.round(s.height*factor);
     c.drawImage(s,(el.width-w)>>1,(el.height-h)>>1,w,h);
   }
+  // Sword-shrine emblems use the same enamel, gilding and light in every realm.
+  const enamel={
+    d:"#10202a",b:"#254255",s:"#337780",t:"#5fc7bb",m:"#9fffe0",i:"#effff0",
+    r:"#b5623a",g:"#f4a449",y:"#ffcf64",h:"#fff4ae"
+  };
+  const runeSprites={
+    echo:stamp([
+      "                smi","        mt     smim","       mit    smimt",
+      "      mitt   smimts","     mitt   smimts","    mitt   smimts",
+      "   mitt   smimts","  smtt   smimts","  mtt   smimts",
+      " tt  h smimts"," s   yh iimts","     ryhimts","      rhyts",
+      "      ryhy","     rgr yhyg","    ygr   rg","   hgr",
+      "  yyh","  gr"
+    ],enamel),
+    gale:stamp([
+      "                  him","              hhiimts","          hhiimmttss",
+      "       hhiimmttsss","     hiimmttss  imt","    himmts  iimmts",
+      "   himts immmttss","  himts imttss im","  imts imts  imts",
+      " imts imts immts"," its imts tttss"," ts imt  ss",
+      " s imt  hyyg","  imt  hy  yg","  mt   yg  rg",
+      "  t    rg  yg","  s rgg   yg","     yyyyyg","      rggg"
+    ],enamel),
+    return:stamp([
+      "        hyy","      hhyyyrg","   hhyyrrrgyyyygg"," hhyyrbbsssbbrgyrg",
+      " hyrbsstttttssbgrg"," hyrbsttmmmttsbgrg"," hyrbstmimtstsbgrg",
+      " hyrbsmiimssssbgrg"," hyrbmiihhhhhbbgrg"," hyrmiihyyyyyhbgrg",
+      " hyrbmiihsbbyhbgrg"," hyrbsmiimsbyhbgrg","  hybstmimbyhbbgr",
+      "  gyrbstmbyhdbgrg","   hyrbsbyrbbgrg","    hyrbsbbbgrg",
+      "     gyrbbbgrg","      gyrbgrg","       gyyrg","        grg"
+    ],enamel),
+    dive:stamp([
+      "         hy","        hygr","         yg","         gr",
+      "     hy  yg  hy","      yhyyyyyg","       rggggr","        imts",
+      "    t   imts   m","    t   imts   t","  m s   imts   s t",
+      "  t     imts     s","  t  t  imts  t","  s  s  imts  s",
+      " h      imts      h","  yy    imts    yy"," rgyhg  mtss  ghygr",
+      "   rgyh  mt  hygr","      rh im hg"," smttmmhhiihhmttmts",
+      " mss   gg  gg   ssm","s     gr    rg     s"
+    ],enamel),
+    dawn:stamp([
+      "         h","         h","    y   hhy   y","     h  yyg  h",
+      "      g  g  g","        hhh"," y    hhyyygg    y","  hg hygghggry gh",
+      "    hyggghgggry","    hyggiiiggry","   hygghiiihrgry",
+      "hhhhyghiiiiihrgyhhh"," y yhgghiiihrgyg y","    hggriiirrgy",
+      "    ygrrrhrrrgy","     ygrrhrrgy"," sht  ygyyygg  ths",
+      "  imtss grg sstmi","   immmtttttmmmi","     sttmmmtts","        tmt"
+    ],enamel),
+    eclipse:stamp([
+      "         g","         h","        yhy","      ggyhygg",
+      "    gyhhyiiyyyg","   ghighhggyyrrg","  ghyygbbdddddrgg",
+      "  hygbsbbddddddrg"," hygbttsbdddddddrg"," hybsttbsdddhddddg",
+      " yhbstsbbddyhydd r"," yhbstsbdghhihhg"," yhbbsbddddyhydd",
+      " hygbsbdddddhddd s","  hygbsbbddddddsts","  ghyggbsbdddsttm",
+      "   gyhygggssstmi","    gyhhyyyyymi","      rgggggg","         g"
+    ],enamel)
+  };
+  function runeIcon(el,id){
+    const c=el.getContext("2d"),sprite=runeSprites[id];
+    c.imageSmoothingEnabled=false;c.clearRect(0,0,el.width,el.height);
+    if(!sprite)return;
+    glow(c,12,13,12,"rgba(71,220,192,.27)");
+    for(const [x,y] of [[2,5],[19,22]]){
+      rect(c,x-1,y,3,1,enamel.g);rect(c,x,y-1,1,3,enamel.y);rect(c,x,y,1,1,enamel.h);
+    }
+    rect(c,5,3,1,1,enamel.y);rect(c,22,18,1,1,enamel.g);
+    c.drawImage(sprite,(el.width-sprite.width)>>1,(el.height-sprite.height)>>1);
+  }
   function titleType(el){
     const c=el.getContext("2d",{willReadFrequently:true}),w=el.width,h=el.height;
     const mask=canvas(w,h),m=mask.getContext("2d",{willReadFrequently:true});
@@ -231,7 +298,7 @@
       if(type==="knight")c.rotate(-phase*.11);
     }
     if(!player && a.state==="stagger")c.rotate(-.16*clamp(a.timer*7,0,1));
-    if(player && a.roll>0){c.translate(0,-9);c.rotate((.34-a.roll)/.34*Math.PI*2);c.scale(1,.74);c.translate(0,17);}
+    if(player && a.roll>0){c.translate(0,-11);c.rotate((.34-a.roll)/.34*Math.PI*2);c.scale(.79,.68);c.translate(0,16);}
     const moving=Math.abs(a.vx)>10,step=a.grounded?(moving?Math.sin(a.stride):.12):clamp(-a.vy/240,-.85,.88);
     const bob=a.grounded?(moving?Math.round(Math.abs(step)*1.5):Math.round(Math.sin(t*3)*.65)):0;
     const base=-(gob?6:9)-img.height+bob;
@@ -283,6 +350,8 @@
         const f=ease((active-spec.active)/(spec.total-spec.active-spec.wind));
         angle=finish+(.36-finish)*f;reach=13-4*f;handY=gripY+6-f;
       }
+    }else if(player && a.roll){
+      angle=-2.28;reach=7;handY=-10;
     }else if(player && (a.parry || a.fury)){
       angle=a.parry?-1.32:-1.8+a.furyHits%3;reach=11;handY-=5;
     }else if(!player){
@@ -300,7 +369,17 @@
       line(c,-6,base+11,-12,base+1,"#6b4c39",3);rect(c,-13,base,3,4,"#cabba9");
     }else{
       const heavy=player && a.attack?.index===3;
-      sword(c,reach,handY,angle,gob?12:boss?29:type==="knight"?28:player?28:22,boss||heavy?3:type==="knight"?2.5:1.75,boss||heavy);
+      if(player && a.grounded && handY+29*Math.sin(angle)>0)angle=Math.asin(-handY/29);
+      sword(c,reach,handY,angle,gob?12:boss?29:type==="knight"?28:player?(a.roll?19:28):22,boss||heavy?3:type==="knight"?2.5:1.75,boss||heavy);
+      if(player && a.counter>0){
+        // Reversal fades down the length of the blade as its window expires.
+        const dx=Math.cos(angle),dy=Math.sin(angle),end=4+24*a.counter/3;
+        const tx=reach+dx*end,ty=handY+dy*end;
+        glow(c,tx,ty,10,"#6bffe4ae");
+        line(c,reach+dx*4,handY+dy*4,tx,ty,"#59d9c5",2);
+        line(c,reach+dx*4,handY+dy*4,tx,ty,"#ddffea");
+        diamond(c,tx,ty,2,"#f1ffdf");
+      }
       if(heavy && !a.attack.swung && a.attack.time>a.attack.spec.wind*.36){
         const sx=reach+Math.cos(angle)*26,sy=handY+Math.sin(angle)*26;
         rect(c,sx-3,sy,7,1,"#ffd77e");rect(c,sx,sy-3,1,7,"#fffee6");
@@ -572,7 +651,9 @@
       rect(c,x-30,0,60,y,"#319d9380");
       for(const side of [-1,1])rect(c,x+30*side,0,1,y,"#b2fef5a3");
       floorMark(c,x,y,30,opening,1);
-      chevron(c,x,y-65+progress*10,opening);chevron(c,x,y-57+progress*10,opening);
+      const tip=y-57+progress*10;
+      rect(c,x-2,tip-12,6,11,"#122830");rect(c,x,tip-10,2,11,opening);
+      chevron(c,x,tip,opening);
     }
     c.restore();
   }
@@ -600,9 +681,23 @@
       rect(c,x-12,y-7,24,4,"#221925");rect(c,x-11,y-6,Math.max(1,22*e.hp/e.max),2,"#f09a6b");
     }
     // The target marker yields to the timing cue while the enemy attacks.
-    if(e.state==="wind"){
-      const color=boss?HK.Boss.isMeleeTell(e)?gold:HK.Boss.unguardable.has(e.move)?danger:arcane:e.move==="shoot"?arcane:gold;
-      countdown(c,x,y-(e.type==="executioner"?42:boss?23:18),color,clamp(e.timer/e.duration,0,1),boss?HK.Boss.parryCue(e):e.timer<=.145);
+    const wind=e.state==="wind",strike=e.state==="strike",move=boss && HK.Boss.moves[e.move];
+    const advance=e.move==="pounce" || move?.travel>0;
+    if(wind || (strike && advance && !e.didHit)){
+      const color=boss ? (HK.Boss.unguardable.has(e.move)?danger:move?.reach?gold:arcane) : e.move==="shoot"?arcane:gold;
+      // Distant charges hit later than the wind-up. Estimate contact from
+      // remaining distance, updating on approach as the player moves.
+      let until=wind?e.timer:0;
+      if(advance){
+        const front=(g.player.x-e.x)*e.dir;
+        const speed=boss?e.travel/move.active:248;
+        const reach=boss?e.reach:HK.kinds.goblin.range+7;
+        until+=Math.max(0,front-reach)/speed;
+      }
+      const ready=until<=(g.assist ? .215 : .145);
+      const left=until/(wind ? e.duration : .48);
+      const spark=boss && !g.assist && !advance ? HK.Boss.parryCue(e) : ready;
+      countdown(c,x,y-(e.type==="executioner"?42:boss?23:18),color,clamp(left,0,1),spark);
     }else if((boss && HK.Boss.exposed(e)) || e.broken>0){
       chevron(c,x,y-15,opening);chevron(c,x,y-21,opening);
     }else if(g.seal?.ids?.includes(e.id))objective(c,x,y-15,t);
@@ -612,7 +707,7 @@
     if(trial)lanes(c,cam,y,trial.left,trial.right,trial.safe,clamp(1-trial.time/trial.duration,0,1),trial.time<=0,motion);
     for(const e of g.enemies){
       if(e.dead||e.state!=="wind")continue;
-      if(e.move==="pounce")floorMark(c,e.x-cam+e.dir*47,e.y,49,gold,1-e.timer/e.duration);
+      if(e.move==="pounce")floorMark(c,e.x-cam+e.dir*41,e.y,54,gold,1-e.timer/e.duration);
       if(e.move==="shoot" && e.aim){
         const x=e.x+e.dir*12,sy=e.y-23,dx=e.aim.x-x,dy=e.aim.y-sy,steps=Math.ceil(Math.hypot(dx,dy)/7);
         for(let i=1;i<steps;i++)rect(c,x-cam+dx*i/steps,sy+dy*i/steps,3,1,"#ffdf95");
@@ -642,7 +737,7 @@
         c.save();c.globalAlpha=armed?.76:.22+progress*.21;
         const clone={...b,dir:h.dir,state:armed?"strike":"wind",move:"cut",timer:1-progress,duration:1,flash:0};
         actor(c,clone,"king",sx,y,t,motion);c.restore();
-        if(!armed)countdown(c,sx,y-b.h-13,gold,1-progress,h.delay-h.age<=.145);
+        if(!armed)countdown(c,sx,y-b.h-13,gold,1-progress,h.delay-h.age<=(g.assist ? .215 : .145));
         if(armed)line(c,sx-h.width,y-30,sx+h.width,y-17,"#d8b8ec",2);
       }
     }
@@ -665,7 +760,7 @@
       }
     }
   }
-  function echoEffect(c,e,cam,motion){
+  function echoEffect(c,e,cam,motion,runes){
     const pulse=e.kind==="pulse",final=e.beat===4,r=pulse?e.radius:final?154:123;
     const life=clamp(e.life/(pulse?.27:.21),0,1);
     c.save();c.translate(Math.round(e.x-cam),Math.round(e.y));
@@ -676,14 +771,22 @@
     }else{
       // Alternating cuts end in a wider cross. Keep the centre transparent
       // so the hero and every target remain visible through the effect.
-      c.rotate(e.angle);
+      const eclipse=final && runes.has("eclipse"),dawn=final && runes.has("dawn");
+      if(dawn){
+        for(const d of [-1,1]){
+          const x=d*18,y=motion?-12-(1-life)*24:-24;
+          rect(c,x-4,y-1,9,3,"#a4ffbf");rect(c,x-1,y-4,3,9,"#f2ffd1");
+        }
+      }
+      if(eclipse)ring(c,0,0,r-6,"#d4b8ff");
+      c.rotate(e.angle+(eclipse?Math.PI/4:0));
       for(let i=0;i<(final?2:1);i++){
         c.rotate(i*Math.PI/2);
         for(const d of [-1,1]){
           c.save();c.scale(d,d);
           const w=final?6:3;
-          if(motion)poly(c,[7,1,25,-w*2,r*.66,-w,r,0,r*.66,w,24,w],"#48d6d877");
-          poly(c,[9,0,r*.49,-w,r,0,r*.4,w*.7],final?"#ffdd8a":"#96ffec");
+          if(motion)poly(c,[7,1,25,-w*2,r*.66,-w,r,0,r*.66,w,24,w],eclipse?"#ab73f2aa":"#48d6d877");
+          poly(c,[9,0,r*.49,-w,r,0,r*.4,w*.7],eclipse?"#ecceff":final?"#ffdd8a":"#96ffec");
           line(c,17,0,r-10,0,"#f1fffa",final?2:1);c.restore();
         }
       }
@@ -795,7 +898,17 @@
       if(p.fury || p.energy===100)glow(c,p.x-cam,p.y-17,p.fury?44:23,"rgba(103,218,216,.27)");
       if(p.parry)this.arc(p.x-cam,p.y-17,20,p.dir===1?-1.35:1.75,p.dir===1?1.35:4.5,"#d2f3df",2);
       if(p.dash && motion){for(let i=1;i<=3;i++){c.globalAlpha=.30/i;actor(c,p,"hero",p.x-cam-i*9*p.dashX,p.y-i*9*p.dashY,t);}c.globalAlpha=1;}
-      for(const echo of game.echoes)echoEffect(c,echo,cam,motion);
+      if((p.dash || p.roll) && game.runes.has("gale")){
+        c.save();c.translate(Math.round(p.x-cam),Math.round(p.y-11));
+        if(p.dash)c.rotate(Math.atan2(p.dashY,p.dashX));else c.scale(p.dir,1);
+        for(let i=0;i<3;i++){
+          const y=i*7-7;
+          line(c,-26-i*4,y,-6,y,"#6decc7");
+          line(c,-12,y,-1,y-2,"#d1fff1");
+        }
+        c.restore();
+      }
+      for(const echo of game.echoes)echoEffect(c,echo,cam,motion,game.runes);
       actor(c,p,"hero",p.x-cam,p.y,t,motion);
       if(p.attack && p.attack.swung){
         const a=p.attack,f=(a.time-a.spec.wind)/a.spec.active;
@@ -804,7 +917,9 @@
           c.save();c.translate(Math.round(p.x-cam),Math.round(p.y-2));c.scale(1,.27);
           c.globalAlpha=1-progress;this.arc(0,0,a.spec.reach,Math.PI,Math.PI*2,"#ffdf95",3);c.restore();
         }else if(f>=0 && f<=1.35){
-          c.save();c.translate(Math.round(p.x-cam),Math.round(p.y-17));c.scale(p.dir,a.index===1?-1:1);
+          c.save();
+          if(p.grounded){c.beginPath();c.rect(0,0,W,p.y+2);c.clip();}
+          c.translate(Math.round(p.x-cam),Math.round(p.y-17));c.scale(p.dir,a.index===1?-1:1);
           if(a.kind==="plunge"){c.scale(.48,1);c.rotate(1.30);}
           if(a.kind==="launch")c.scale(1,-1);
           if(a.kind==="slide")c.scale(1,.40);
@@ -848,5 +963,5 @@
       c.globalAlpha=.36*scale;rect(c,a.x-cam-w*scale/2,y+1,w*scale,2,"#090e11");c.globalAlpha=1;
     }
   }
-  Object.assign(HK,{Art,uiIcon,titleType});
+  Object.assign(HK,{Art,uiIcon,titleType,runeIcon});
 })();
