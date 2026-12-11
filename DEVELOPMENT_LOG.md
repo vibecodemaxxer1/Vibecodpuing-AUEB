@@ -1,0 +1,31 @@
+# The Hollow Kingdom · Development log
+
+## Direction and recovery
+
+Local project, 2026-12-11. Baseline `5a2f819` on main. Leave the unrelated untracked `assets.code-workspace` alone. Never push. Keep the static HTML build, supplied pixel artwork, original score, 120 Hz fixed step and offline play. No story expansion.
+
+The route should teach the boss. Give each stretch a visible objective, a tactical choice and a payoff the player can carry forward. Keep optional enemies optional. A skilled player should be able to take the high road, use the scenery, break a guard, or turn the enemy's attack against them. Make the bosses reward those same decisions.
+
+### Priorities
+
+1. Three authored seals in each realm. Mark specific foes or a hanging bell, make the next landmark readable and teach one thing at a time. Forest teaches pursuit and breaking guard, village rewards vertical play and bell shockwaves, castle introduces safe lanes before the King.
+2. At the second seal's shrine, stop safely and choose a permanent technique for this journey. Gold from kills and risky ledges protects against a future blow. Save once choices are made, retain direct boss retries and migrate older saves.
+3. Make contact and timing matter. Buffer defense, distinguish goblins, knights and archers, reflect arrows, reward taking an opening, and let Fury finish its full sequence. Align enemy warnings, actual reach, sound and vulnerability.
+4. Provide contextual controls, keyboard navigation and remapping, assist and reduced effects options, readable scaling, reliable pause and resumption. Keep screen space for enemies and terrain.
+5. Test progression, saves, inputs, encounter fairness, upgrades, audio and browser rendering, then refine and document. Checkpoint tested stages locally.
+
+## Discovery and design · complete
+
+- Read the seven classic scripts, markup, CSS, documentation, tests and asset inventory. Canvas art uses a cached tile layer, authored actor poses, two supplied panoramas and parallax. Sound uses eight scheduled Web Audio arrangements. Input, DOM overlays and the fixed-step clock are in app.js, simulation in game.js, geometry in world.js and boss state machines in bosses.js.
+- Baseline Chrome, isolated profile, direct file launch. All 20 simulation and 8 offline audio checks passed. The input campaign took 96 simulated seconds with 21 kills and a low of 44 HP. Verified the title and first forest encounter visually, walked up and defeated the first skeleton with J.
+- Additional 120 Hz probes reached arena shrines by sprinting and jumping with zero kills and full health in 9.17, 9.89 and 6.90 seconds. Chasing with J alone beat even the King. The repeated pitfalls, unspent coins, invisible openings and complete heals make the road disposable. Fury dealt 44 damage to bosses, less than one exposed heavy.
+- Mismatches include boss danger widths and opening thresholds, airborne stagger, identical melee approaches, aim tracking until arrow release, short inputs dropped during recovery, mute/duck scheduling and a stretched small-screen canvas. Current tests validate mechanics but allow bypassing most encounters.
+- Work split by file. Boss logic, art and audio can change independently around shared contracts. Integrate with optional campaign state in the simulation. Keep all existing tests that remain applicable and adapt intentional balance and level changes explicitly.
+
+## Current work
+
+Design agreed. No gameplay changes tested yet. Next implement realm data, campaign state, save migration and combat, wire the stage and inputs, then run tests. Track all failures below before closing the next milestone.
+
+## Reproducible checks
+
+Open `tests/gameplay.html` in a desktop browser for simulation and offline audio results. Git here is `C:\Program Files\Git\cmd\git.exe`. Bundled Node is under `$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin` with Playwright in the adjacent node_modules directory. Test with temporary browser profiles to protect player saves.
