@@ -328,7 +328,7 @@
         e.sequence=[];HK.Boss.begin(this,e,"riposte");this.emit("sound","block");return;
       }
       const guard=e.type==="knight" && e.dir!==p.dir && !heavy && e.state!=="recover" && e.state!=="stagger";
-      const exposed=e.state==="stagger" || e.state==="recover" && e.duration>=.46;
+      const exposed=HK.Boss.exposed(e);
       const braced=boss && !fury && !exposed && (p.x-e.x)*e.dir>=-3;
       const multiplier=guard?.48:boss&&!fury?(exposed?1.20:braced?.43:.86):1;
       const damage=Math.max(1,Math.round(a.spec.damage*multiplier));
@@ -364,7 +364,9 @@
       if(!force && parryable && p.parry>0 && this.mode==="play"){
         p.parry=0;p.parryCool=.13;p.invuln=.22;p.stamina=Math.min(100,p.stamina+14);
         p.streak++;p.streakTime=1.65;this.addEnergy(18);this.freeze=.055;this.shake=1.8;
-        if(source && !source.dead){source.sequence=[];source.vx=0;this.state(source,"stagger",HK.Boss.isBoss(source)?.68:.77);}
+        if(source && !source.dead && !(source.move==="vault" && source.state==="strike")){
+          source.sequence=[];source.vx=0;this.state(source,"stagger",HK.Boss.isBoss(source)?.68:.77);
+        }
         this.burst(p.x+p.dir*12,p.y-20,18,"fury");this.emit("sound","parry");this.notice("Perfect parry",.65);return;
       }
       if((p.invuln>0&&!force)||this.mode!=="play")return;

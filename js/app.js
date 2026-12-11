@@ -180,13 +180,13 @@
     document.querySelector('#touch-pad [data-key="KeyL"]').classList.toggle("charged",ready);
     const combo=$("combo-readout");combo.hidden=p.streak<2;combo.textContent=p.streak+" HIT COMBO";combo.dataset.tier=p.streak>=9?"high":p.streak>=5?"mid":"low";
     $("boss-hud").hidden=!game.arena || game.bossDead>0 || game.mode==="victory";
-    const b=game.boss,cue=$("boss-cue"),opening=b.state==="stagger" || b.state==="recover" && b.duration>=.65;
-    cue.hidden=!game.arena || b.dead || b.state!=="wind" && !opening;
+    const b=game.boss,cue=$("boss-cue"),tactic=HK.Boss.cue(b);
+    cue.hidden=!game.arena || b.dead || !tactic;
     if(game.arena){
       const def=HK.Boss.encounters[b.type];
       bossFill.style.width=Math.max(0,b.hp/b.max*100)+"%";
       $("boss-name").textContent=def.name;$("boss-phase").textContent=["I","II","III"][b.phase-1]+" · "+def.phases[b.phase-1];
-      cue.textContent=opening?"Opening · Strike now":b.move==="judgment"?"Crownfall · Enter the turquoise light":HK.Boss.names[b.move]||"";
+      cue.textContent=tactic;
     }
   }
   let prev=performance.now(),acc=0,lastHud=-100,titleTime=0;
@@ -199,7 +199,7 @@
     if(game.mode==="title"){
       if(!document.hidden){titleTime+=elapsed;titleAnimation(titleTime);}
     }else if(!document.hidden){art.draw(game,sound.motion);if(now-lastHud>=47){hud();lastHud=now;}}
-    sound.update(game.mode==="title"?0:game.level.index,game.arena?game.boss:null,game.mode);
+    sound.update(game.mode==="title"?0:game.level.index,game.arena?game.boss:null,game.mode,game);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

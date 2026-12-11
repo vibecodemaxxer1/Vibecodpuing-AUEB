@@ -29,3 +29,11 @@ Design agreed. No gameplay changes tested yet. Next implement realm data, campai
 ## Reproducible checks
 
 Open `tests/gameplay.html` in a desktop browser for simulation and offline audio results. Git here is `C:\Program Files\Git\cmd\git.exe`. Bundled Node is under `$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin` with Playwright in the adjacent node_modules directory. Test with temporary browser profiles to protect player saves.
+
+## Milestone 1 · combat readability and sound
+
+Branch at checkpoint is `game-overhaul`, discovery saved as `9f38842`. Boss reach, travel and ground warnings share the same data. The Guardian can crash into walls, the Executioner feints backward, and the King teaches guard, shades and instant safe-lane pulses. Misses and parries open guards. Updated poses, warning shapes, hit timing, reduced motion and effects. Adaptive percussion follows nearby fights. Separate effects gain and a music gate keep ducking from overriding mute.
+
+Chrome direct-file checks passed 31/31, including all 8 score transitions and three new offline PCM tests. The control-driven campaign completed in 101 s at minimum 27 HP. Confirmed first forest melee in the real renderer. Additional isolated checks covered 264 boss paths and 558 canvas draws including mock route effects. Those mocks still need integrated playtests. No listening evaluation yet.
+
+Next work is the actual route, runes, ward, guard break, reflection and Fury changes. Then hook up settings and HUD, adapt the input campaign and verify the full game again.
