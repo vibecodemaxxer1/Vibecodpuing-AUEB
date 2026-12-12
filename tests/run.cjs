@@ -7,6 +7,7 @@ const vm = require("node:vm");
 const output = {textContent:""};
 const context = vm.createContext({document:{getElementById:()=>output}});
 context.window = context;
+context.allRoutes = process.argv.includes("--all-routes");
 for (const name of ["../js/world.js", "../js/road.js", "../js/bosses.js", "../js/game.js",
                     "checks.js", "boss-checks.js", "road-checks.js"]) {
   const filename = path.resolve(__dirname, name);

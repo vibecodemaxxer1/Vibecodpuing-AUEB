@@ -182,9 +182,9 @@
     frames(g2,31);assert(g2.hazards.length===3 && g2.player.hp===100,"root warnings precede damage");
     frames(g2,37);assert(g2.player.hp<100,"standing in a root warning causes damage");
   });
-  function campaign(route){
+  function campaign(route,restoreEverySave=false){
     const g=fresh(),visited=new Set(),checkpoints=new Set();
-    let low=100,phase3=false,ticks=0,seals=0,bells=0,bosses=0;
+    let low=100,phase3=false,ticks=0,seals=0,bells=0,bosses=0,latest=null,restores=0;
     g.events.sound=name=>{
       if(name==="seal"){
         assert(!g.seal.bell && g.seal.ids.every(id=>g.killed.has(id)),"gate opened before its objective");
@@ -194,6 +194,12 @@
       if(name==="triumph")bosses++;
     };
     for(;ticks<120*240 && ["play","forge"].includes(g.mode);ticks++){
+      if(restoreEverySave && latest!==g.checkpoint){
+        const save=JSON.parse(JSON.stringify(g.checkpoint));
+        g.start(save);latest=g.checkpoint;restores++;
+        assert(save.totalKills===g.totalKills && save.feats===g.feats && save.runes.join()===[...g.runes].join() &&
+          save.ward===g.player.ward && save.energy===g.player.energy && save.gold===g.player.gold,"checkpoint lost build or resources");
+      }
       const p=g.player,z=g.level.index,b=g.boss,s=g.seal;
       visited.add(z);
       if(s)assert(p.x<s.gate,"passed a closed seal");
@@ -234,11 +240,14 @@
     assert(visited.size===3 && checkpoints.size===3 && phase3,"campaign missed a realm, checkpoint or boss phase");
     assert(g.runes.size===3 && route.every(id=>g.runes.has(id)),"a rune was lost between realms");
     assert(seals===12 && bells===4 && bosses===3,"missed a seal, bell or boss");
-    return route.join(" / ")+" · "+seals+" seals, "+bells+" bells, "+bosses+" bosses, "+g.totalKills+" foes, "+Math.round(ticks/120)+" simulated seconds. Minimum health "+low+".";
+    if(restoreEverySave)assert(restores===11,"unexpected checkpoint count "+restores);
+    return route.join(" / ")+" · "+seals+" seals, "+bells+" bells, "+bosses+" bosses, "+g.totalKills+" foes, "+Math.round(ticks/120)+" simulated seconds. Minimum health "+low+"."+(restores?" Restores "+restores+".":"");
   }
-  for(const slot of [0,1]){
-    const route=HK.Road.runes.map(pair=>pair[slot].id);
-    check("Complete campaign via controls at 120 Hz, rune path "+(slot+1),()=>campaign(route));
+  const paths=window.allRoutes?Array.from({length:8},(_,i)=>i):[0,7];
+  for(const mask of paths){
+    const route=HK.Road.runes.map((pair,i)=>pair[(mask>>i)&1].id);
+    check("Complete campaign via controls at 120 Hz, rune path "+(mask+1),()=>campaign(route));
+    if(window.allRoutes)check("Continue at every save, rune path "+(mask+1),()=>campaign(route,true));
   }
   check("Previous saves and upgraded encounter checkpoints",()=>{
     const old={version:1,zone:1,x:1110,coins:12,totalKills:5,killed:[0,1],taken:[0,1]};

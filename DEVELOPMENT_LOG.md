@@ -77,3 +77,17 @@ Remaining. The previous realm's east gate prompt was visible behind the victory 
 Victory now hides the gameplay HUD, displays each earned rune and records a local best. Chrome direct-file and Edge over an isolated localhost subpath each passed 60/60 (49 simulation + 11 audio). A second full run in Edge used the other rune choices, 6,148 synthetic display frames, all seven phases, 7 feats, a cleared checkpoint and a retained personal best. The new dependency-free Node runner passed 49/49. Chrome integration tests covered settings, remapping, held attack, blur, pause, assisted play, reduced motion, fullscreen, boss retry, restart confirmation, disabled storage and simulated touch. Fixed repeated touch labels found during visual inspection and rechecked phone layouts from 320×568 to 844×390.
 
 Next refresh the old player guide, verify the final working tree and record release limitations. Do not publish or switch branches.
+
+## Milestone 5 · completed locally on game-overhaul
+
+Gameplay and responsive layout are in `052b713`. The final documentation and verification checkpoint contains this log, the updated README and a reproducible all-routes option. No remote writes. No change to the original untracked workspace file, artwork or deployment setup.
+
+Final verification on 2026-12-12
+
+- Chrome direct-file and Edge at a local /hollow-kingdom/ subpath passed 60/60 checks each, including offline audio. Both also completed the DOM input and rendering playthrough with the alternate rune builds described above.
+- `node tests/run.cjs --all-routes` passed 63/63. All eight builds won uninterrupted in 96–101 simulated seconds and again with 11 JSON restores per run. All 88 restores preserved choices, kills, ward, gold progress, Fury and feats. The shorter runs reflect scripted play and instant arena retries. Neither duration nor success rate predicts the experience of a new player.
+- `git diff --check 5a2f819` passed. No known blocking collision, input, persistence or progression bug remains.
+
+No unfinished implementation tasks. Verification limits include Firefox and Safari, real touch hardware, speaker balance, prolonged low-end performance and subjective difficulty. Chrome and Edge share Chromium. No live GitHub Pages deployment was attempted. For legacy saves the first rune in each previously cleared pair is assigned automatically. The record and checkpoint are stored separately and remain local to the same browser origin.
+
+For the next session, check `git status --short --branch` on game-overhaul, run `node tests/run.cjs --all-routes`, and open `tests/gameplay.html` in a browser. The highest-value next test is a cold human run. Observe discovery of the ravine parry, rooftop bell and final safe lanes before changing the numbers. Test on a real phone and a non-Chromium desktop browser before wider release. Future narrative hooks can use seal completion, shrine choice and boss phase events without changing the combat clock.
