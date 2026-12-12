@@ -35,14 +35,14 @@ window.HK = {};
     {name:"The Fallen Village", length:3150, seed:308, ground:250, checkpoint:1110,
       pits:[[692,759],[1624,1712]],
       ledges:[[157,214,106],[298,179,128],[450,142,88],[618,219,65],[845,207,129],[1270,216,94],[1395,174,108],[1567,208,55],[1785,202,96],[1930,166,107],[2178,211,85]],
-      foes:[["goblin",315],["archer",365,179],["skeleton",575],["goblin",878],["knight",1001],["archer",1426,174],["goblin",1548],["knight",2018],["knight",2200],["archer",1980,166],["executioner",2939]],
+      foes:[["goblin",315],["archer",365,179],["skeleton",575],["goblin",878],["knight",1001],["archer",1426,174],["goblin",1548],["knight",2018],["knight",2124],["archer",1980,166],["executioner",2939]],
       loot:[[184,198],[218,198],[271,170],[324,163],[472,126],[506,126],[737,195],[891,190],[924,190],[965,232,"heal"],[1292,200],[1320,200],[1446,158],[1474,158],[1650,166],[1680,166],[1831,185],[2076,232,"heal"],[2224,195]],
       props:[[70,"shrine"],[247,"crate"],[455,"torch"],[628,"cart"],[791,"sign"],[1043,"crate"],[1328,"cart"],[1504,"torch"],[1752,"crate"],[1840,"cart"],[2130,"torch"]],
       seals:[
         {gate:586,ids:[],bell:[488,116],title:"Ring the rooftop bell",feat:"clean",bonus:"Take no damage"},
         {gate:1058,ids:[3,4],title:"Defeat the gate patrol",feat:"launch",bonus:"Launch a foe"},
         {gate:1590,ids:[5],title:"Silence the lookout",feat:"reflect",bonus:"Return an arrow"},
-        {gate:2340,ids:[7,8],bell:[2028,141],title:"Ring the bell & fell both knights",feat:"multi",bonus:"Hit two with one swing"}
+        {gate:2340,ids:[7,8],bell:[2028,141],title:"Ring the bell and defeat the knights",feat:"multi",bonus:"Hit two with one swing"}
       ]},
     {name:"The Hollow Castle", length:3240, seed:402, ground:250, checkpoint:1290,
       pits:[[755,817]],

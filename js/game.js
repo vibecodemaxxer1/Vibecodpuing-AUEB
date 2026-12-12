@@ -66,6 +66,7 @@
       this.projectiles=[];this.particles=[];this.freeze=0;this.shake=0;this.flash=0;
       this.arena=false;this.bossDead=0;this.bossRetry=!!saved?.bossRetry;this.hazards=[];this.slow=0;
       this.echoes=[];this.zoneDelay=.4;this.checkpointLit=x>=this.level.checkpoint;
+      this.restAt=x<this.level.antechamber?x:null;
       Road.load(this,x,saved);
       this.camera=clamp(x-W*.32,0,this.level.length-W);this.camY=0;
       this.keys.clear();this.mode="play";this.emit("mode","play");
@@ -102,6 +103,7 @@
     title() {this.mode="title";this.keys.clear();this.emit("mode","title");}
     press(key) {
       if(this.mode!=="play" || this.keys.has(key)) return;
+      this.restAt=null;
       this.keys.add(key);
       const p=this.player;
       if(key==="Space" || key==="ArrowUp"){p.jumpBuffer=.16;p.jumpCut=false;}
@@ -266,7 +268,7 @@
       if(this.boss.dead && this.level.index<levels.length-1 && p.x>this.level.length-80 && this.zoneDelay<=0){
         const held=movementKeys.filter(code=>this.keys.has(code));
         this.load(this.level.index+1,65);
-        for(const code of held)this.keys.add(code);
+        for(const code of held)this.press(code);
         this.save(65);this.emit("sound","checkpoint");
       }
     }
@@ -417,23 +419,36 @@
       this.emit("sound",guard||braced?"block":"hit");
       this.burst(e.x-p.dir*5,e.y-e.h*.55,heavy?17:10,guard||braced?"metal":"hit",heavy?1.2:.88);
       this.freeze=Math.max(this.freeze,fury?.016:heavy?.052:.025);this.shake=Math.max(this.shake,heavy?2.6:.85);
-      if(e.hp<=0){
-        e.dead=true;this.killed.add(e.id);this.totalKills++;
-        this.burst(e.x,e.y-15,18,e.type==="skeleton"?"bone":"dust",1.25);
-        this.emit("sound","fall",e.type);
-        if(boss){
-          this.bossDead=1.15;this.hazards=[];this.projectiles=[];p.invuln=2;p.hp=Math.min(100,p.hp+26);
-          this.burst(e.x,e.y-30,42,"gold",1.85);this.shake=3.5;this.notice(HK.Boss.encounters[e.type].name+" defeated",1.4);
-          this.emit("sound","triumph");
-        }else this.addDrop(e);
-      }else{
-        if(boss){HK.Boss.phase(this,e);}
-        else if(!guard && (e.type!=="knight" || heavy || e.state!=="wind")){
-          this.state(e,"stagger",heavy?.40:.22);e.vx=p.dir*a.spec.push;e.vy=heavy?-53:-22;
-          if(a.kind==="launch"){e.vy=e.type==="knight"?-218:-320;this.state(e,"stagger",.71);e.grounded=false;}
-          if(a.kind==="aerial" && !e.grounded){e.vy=-95;p.vy=Math.min(p.vy,-66);}
+      if(e.hp<=0)return this.defeat(e);
+      if(boss){
+        if(braced && !a.bonus && !e.guardTip){
+          e.guardTip=true;this.notice("Guarded · Dodge or parry first",1.25);
         }
+        HK.Boss.phase(this,e);return;
       }
+      if(!guard && (e.type!=="knight" || heavy || e.state!=="wind")){
+        this.state(e,"stagger",heavy?.40:.22);
+        e.displaced=true;
+        const pushDir=a.bonus||a.kind==="plunge"?Math.sign(e.x-(a.origin??p.x))||p.dir:p.dir;
+        e.vx=pushDir*a.spec.push;e.vy=heavy?-53:-22;
+        if(a.kind==="launch"){e.vy=e.type==="knight"?-218:-320;this.state(e,"stagger",.71);e.grounded=false;}
+        if(a.kind==="aerial" && !e.grounded){e.vy=-95;p.vy=Math.min(p.vy,-66);}
+      }
+    }
+    defeat(e,overEdge=false){
+      const p=this.player;
+      e.dead=true;this.killed.add(e.id);this.totalKills++;
+      this.emit("sound","fall",e.type);
+      if(overEdge){
+        // Put the payout in reach and use the normal drop id for persistence.
+        e.x=p.x;e.y=p.y;
+        this.addEnergy(12);this.burst(p.x,p.y-14,12,"gold");
+        this.notice("Over the edge · +12 Fury",1.1);
+      }else this.burst(e.x,e.y-15,18,e.type==="skeleton"?"bone":"dust",1.25);
+      if(!HK.Boss.isBoss(e)){this.addDrop(e);return;}
+      this.bossDead=1.15;this.hazards=[];this.projectiles=[];p.invuln=2;p.hp=Math.min(100,p.hp+26);
+      this.burst(e.x,e.y-30,42,"gold",1.85);this.shake=3.5;this.notice(HK.Boss.encounters[e.type].name+" defeated",1.4);
+      this.emit("sound","triumph");
     }
     addDrop(e) {
       const value=e.type==="knight"?5:3;
@@ -467,14 +482,19 @@
     state(e,name,seconds){e.state=name;e.timer=seconds;e.duration=seconds;e.didHit=false;}
     updateEnemies(dt) {
       const p=this.player;
+      if(this.restAt!==null && (this.keys.size || Math.abs(p.x-this.restAt)>12))this.restAt=null;
       for(const e of this.enemies){
         if(e.dead)continue;
         if(HK.Boss.isBoss(e)){HK.Boss.tick(this,e,dt);continue;}
-        if(this.arena || (this.seal && e.home>this.seal.gate) || Math.abs(e.x-p.x)>W*.85 && e.state==="idle")continue;
+        if(this.restAt!==null || this.arena || (this.seal && e.home>this.seal.gate) || Math.abs(e.x-p.x)>W*.85 && e.state==="idle")continue;
         const k=kinds[e.type],dx=p.x-e.x,dist=Math.abs(dx),toward=dx<0?-1:1;
         e.flash=Math.max(0,e.flash-dt);e.broken=Math.max(0,e.broken-dt);e.cool-=dt;e.timer-=dt;
         if(e.state==="idle"){
-          const alert=dist<285 && Math.abs(p.y-e.y)<120;
+          // Give a jumper room to land. Do not bait a pounce over a pit
+          // that the goblin cannot actually clear.
+          const acrossGap=e.type==="goblin" && this.level.pits.some(([a,b])=>
+            (e.x>=b && p.x<b) || (e.x<=a && p.x>a));
+          const alert=!acrossGap && dist<285 && Math.abs(p.y-e.y)<120;
           let walk=0;
           if(alert){
             e.dir=toward;
@@ -524,7 +544,11 @@
         this.physics(e,dt);
         e.x=clamp(e.x,10,this.level.length-25);
         if(this.seal)e.x=Math.min(e.x,this.seal.gate-17);
-        if(e.y>H+65){e.x=e.home;e.y=e.homeY;e.vx=e.vy=0;e.state="idle";e.cool=.75;}
+        if(e.grounded && e.state!=="stagger")e.displaced=false;
+        if(e.y>H+20){
+          if(e.displaced)this.defeat(e,true);
+          else{e.x=e.home;e.y=e.homeY;e.vx=e.vy=0;e.state="idle";e.cool=.75;}
+        }
         e.stride+=Math.abs(e.vx)*dt*.14;
       }
     }

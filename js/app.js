@@ -26,13 +26,16 @@
   HK.titleType($("wordmark"));
   const sound=new HK.Audio(),art=new HK.Art($("world")),keys=new HK.Keys();
   const key=code=>keys.label(code);
-  let saved=null,page="",returnPage="",lastFocus=null,binding=null,storage=true;
+  let saved=null,page="",returnPage="",lastFocus=null,binding=null,storage=true,best=null,newBest=false;
+  const totalFeats=HK.levels.reduce((n,l)=>n+l.seals.length,0);
   const prefs={assist:false,hints:true,hold:false};
-  try{
-    saved=HK.Road.restore(JSON.parse(localStorage.getItem("hk-journey")));
-    const options=JSON.parse(localStorage.getItem("hk-options"));
-    for(const k in prefs)if(typeof options?.[k]==="boolean")prefs[k]=options[k];
-  }catch{}
+  function read(name){
+    try{return JSON.parse(localStorage.getItem(name));}catch{return null;}
+  }
+  saved=HK.Road.restore(read("hk-journey"));
+  const options=read("hk-options"),record=read("hk-best");
+  if(Number.isInteger(record) && record>=0 && record<=totalFeats)best=record;
+  for(const k in prefs)if(typeof options?.[k]==="boolean")prefs[k]=options[k];
   const game=new HK.Game({
     sound:(name,v)=>sound.play(name,v),
     mode:updateMode,
@@ -43,7 +46,8 @@
   function syncSave(){
     $("start").querySelector("span").textContent=saved?"Continue Journey":"Begin Journey";
     $("new-run").hidden=!saved;
-    $("save-location").textContent=saved?"Saved · "+HK.levels[saved.zone].name:"The Forgotten Forest";
+    $("save-location").textContent=best!==null?"Best journey · "+best+" / "+totalFeats+" feats":
+      saved?"Feats · "+saved.feats+" / "+totalFeats:"The Forgotten Forest";
     document.querySelector(".story").textContent=saved?
       HK.levels[saved.zone].name+" · "+(saved.bossRetry?"Arena shrine":saved.x>HK.levels[saved.zone].arenaLeft?"East gate":saved.runes.length>saved.zone?"Sword shrine":"Trailhead"):
       "Break the seals of a fallen kingdom.";
@@ -73,10 +77,16 @@
   }
   function updateMode(mode){
     closePanel();
-    $("title-screen").hidden=mode!=="title";$("hud").hidden=mode==="title";
+    $("title-screen").hidden=mode!=="title";$("hud").hidden=mode==="title" || mode==="victory";
     $("touch-pad").hidden=mode!=="play";$("game").classList.toggle("playing",mode!=="title");
     $("mode-label").textContent=({title:"Main menu",play:game.level.name,pause:"Paused",dead:"Journey ended",forge:"Sword shrine",victory:"Kingdom restored"})[mode];
-    if(mode==="victory"){saved=null;try{localStorage.removeItem("hk-journey");}catch{}}
+    if(mode==="victory"){
+      saved=null;newBest=best===null || game.feats>best;best=Math.max(best??0,game.feats);
+      try{
+        localStorage.removeItem("hk-journey");
+        localStorage.setItem("hk-best",JSON.stringify(best));
+      }catch{storage=false;}
+    }
     if(["pause","dead","victory","forge"].includes(mode))panel(mode);
     if(mode==="play")$("world").focus({preventScroll:true});
     if(mode==="title"){syncSave();$("start").focus({preventScroll:true});}
@@ -85,6 +95,17 @@
     const b=document.createElement("button");b.className=primary?"gold-button":"dark-button";b.textContent=label;b.onclick=fn;$("dialog-content").appendChild(b);return b;
   }
   function paragraph(text){const e=document.createElement("p");e.textContent=text;$("dialog-content").appendChild(e);}
+  function earnedRunes(){
+    const row=document.createElement("div");row.className="earned-runes";
+    for(const rune of HK.Road.runes.flat()){
+      if(!game.runes.has(rune.id))continue;
+      const item=document.createElement("div"),icon=document.createElement("canvas");
+      icon.width=24;icon.height=26;icon.setAttribute("aria-hidden","true");HK.runeIcon(icon,rune.id);
+      item.append(icon,rune.name);item.title=rune.detail;
+      row.appendChild(item);
+    }
+    $("dialog-content").appendChild(row);
+  }
   function openPanel(name){
     if(page===name){leavePanel();return;}
     if(!page)lastFocus=document.activeElement;
@@ -162,7 +183,7 @@
       const row=document.createElement("div"),k=document.createElement("kbd");k.textContent=name;row.append(k,label);help.appendChild(row);
     }
     $("dialog-content").appendChild(help);
-    paragraph("Optional feats earn 3 gold. At 12 gold, a ward blocks the next hit. Extra gold builds Fury. A sword shrine saves your rune for the rest of the journey.");
+    paragraph("Optional feats earn 3 gold. At 12 gold, a ward blocks the next hit. Extra gold builds Fury. Knock a foe into a pit for 12 Fury. Shrines save your runes for this journey.");
     paragraph("Parry at the gold spark, dodge a red cross and attack under the twin chevrons. Hits and parries build Fury. Cast it near enemies for four protected cuts.");
     btn("Change keys",()=>panel("keys"));btn("Got it",leavePanel,true);
   }
@@ -174,8 +195,8 @@
     $("dialog-close").hidden=["dead","victory","forge"].includes(name);
     for(const id of ["nav-game","nav-controls","nav-settings"])$(id).classList.toggle("active",id===(name==="help"?"nav-controls":name==="settings"||name==="keys"?"nav-settings":"nav-game"));
     if(name==="pause"){
-      paragraph(game.level.name+" · "+game.sealIndex+" of "+game.level.seals.length+" seals broken");
-      if(game.runes.size)paragraph(HK.Road.runes.flat().filter(r=>game.runes.has(r.id)).map(r=>r.name).join("  ·  "));
+      paragraph(game.level.name+" · "+game.sealIndex+" / "+game.level.seals.length+" seals · "+game.feats+" feats");
+      if(game.runes.size)earnedRunes();
       if(!storage)paragraph("Browser storage unavailable. Checkpoints last until this tab closes.");
       btn("Resume Journey",()=>game.resume(),true);
       btn("How to Play",()=>openPanel("help"));btn("Settings",()=>openPanel("settings"));
@@ -197,8 +218,9 @@
       paragraph(HK.Guide.failure(game));btn(game.bossRetry?"Retry Boss":"Retry Checkpoint",()=>game.restart(),true);
       btn("Settings",()=>openPanel("settings"));btn("Return to Title",()=>game.title());
     }else if(name==="victory"){
-      paragraph(game.feats+" / "+HK.levels.reduce((n,l)=>n+l.seals.length,0)+" feats  ·  "+game.coins+" gold  ·  "+game.totalKills+" foes defeated");
-      paragraph(HK.Road.runes.flat().filter(r=>game.runes.has(r.id)).map(r=>r.name).join("  ·  "));
+      earnedRunes();
+      paragraph(game.feats+" / "+totalFeats+" feats  ·  "+game.coins+" gold  ·  "+game.totalKills+" foes defeated");
+      paragraph(game.feats===totalFeats?"All seals mastered in a single journey.":newBest?"Personal best · Try a different rune path next time.":"Best journey · "+best+" of "+totalFeats+" feats");
       btn("Begin a New Journey",()=>game.start(),true);btn("Return to Title",()=>game.title());
     }else if(name==="help")guide();
     else if(name==="settings")settings();
@@ -209,7 +231,7 @@
   $("new-run").onclick=()=>openPanel("fresh");
   $("start").onclick=begin;$("title-help").onclick=()=>openPanel("help");$("nav-controls").onclick=()=>openPanel("help");$("nav-settings").onclick=()=>openPanel("settings");
   $("all-moves").onclick=()=>openPanel("help");
-  $("nav-game").onclick=()=>{if(page==="help"||page==="settings")leavePanel();else if(game.mode==="pause")game.resume();$("game").scrollIntoView({block:"nearest"});};
+  $("nav-game").onclick=()=>{if(page==="keys")panel("settings");if(page==="help"||page==="settings"||page==="fresh")leavePanel();else if(game.mode==="pause")game.resume();$("game").scrollIntoView({block:"nearest"});};
   $("pause").onclick=()=>game.pause();$("dialog-close").onclick=leavePanel;
   $("overlay").addEventListener("click",e=>{if(e.target===$("overlay") && ["settings","help"].includes(page))leavePanel();});
   document.querySelector(".brand").onclick=()=>{if(page==="help"||page==="settings")leavePanel();};
@@ -258,7 +280,10 @@
     const adjustsRange=e.target.type==="range" && e.code.startsWith("Arrow");
     if(game.mode==="play" && logical && !adjustsRange && !(e.code==="Space" && e.target.tagName==="BUTTON")){
       if(e.code!=="ShiftLeft" && e.code!=="ShiftRight")e.preventDefault();
-      if(!e.repeat)game.press(logical);
+      if(!e.repeat){
+        if(e.target!==$("world"))$("world").focus({preventScroll:true});
+        game.press(logical);
+      }
     }
   });
   window.addEventListener("keyup",e=>{
@@ -304,6 +329,8 @@
     if(game.arena){
       const def=HK.Boss.encounters[b.type];
       bossFill.style.width=Math.max(0,b.hp/b.max*100)+"%";
+      bossFill.parentElement.setAttribute("aria-valuenow",Math.max(0,Math.ceil(b.hp)));
+      bossFill.parentElement.setAttribute("aria-valuemax",b.max);
       $("boss-name").textContent=def.name;$("boss-phase").textContent=["I","II","III"][b.phase-1]+" · "+def.phases[b.phase-1];
       cue.textContent=tactic;
     }

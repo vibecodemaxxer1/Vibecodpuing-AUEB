@@ -24,6 +24,7 @@
   // Keep the first scout alive long enough to compare complete attacks.
   function duel(rune,distance=24){
     const g=fresh(),p=g.player,e=g.enemies[0];
+    tap(g,"KeyD"); // Leave the shrine before the opponent starts its windup.
     if(rune)g.runes.add(rune);
     e.x=e.home=p.x+distance;e.hp=e.max=300;e.cool=5;
     g.enemies=[e];p.invuln=0;
@@ -174,6 +175,18 @@
     assert(g.level.index===1 && g.player.x>100 && g.player.vx===221,"Lost held sprint across gate");
     g.release("KeyD");frames(g,32);assert(g.player.vx===0,"Stuck movement after keyup");
   });
+  check("Restored shrines stay quiet until the first input, including after a long absence",()=>{
+    for(const l of HK.levels){
+      for(const x of [65,l.checkpoint]){
+        const g=new HK.Game();
+        g.start({version:3,zone:l.index,x,killed:[],taken:[]});
+        frames(g,120*22);
+        assert(g.player.hp===100 && g.mode==="play" && !g.projectiles.length,"Unprovoked damage at a save");
+        g.press("KeyD");frames(g,20);
+        assert(g.restAt===null && g.player.x>x+5,"Start input did not release shelter");
+      }
+    }
+  });
   check("Fury keeps its charge across a sealed barrier",()=>{
     const g=fresh(1),p=g.player;
     for(const e of g.enemies)if(e.home<g.seal.gate)e.dead=true;
@@ -182,6 +195,21 @@
     p.x=g.seal.gate-13;p.energy=100;
     tap(g,"KeyL");frames(g,24);
     assert(p.energy===100 && !p.fury && foe.hp===foe.max,"Spent Fury through a seal");
+  });
+  check("Knocking a marked foe into a pit grants its drop and opens the road",()=>{
+    const g=fresh(),p=g.player;
+    g.enemies[0].dead=true;g.killed.add(0);frames(g,1);
+    const goblin=g.enemies[1],guard=g.enemies[2];
+    goblin.dead=true;g.killed.add(1);
+    p.x=749;p.dir=-1;
+    guard.x=guard.home=706;guard.dir=1;guard.cool=3;
+    // Keep this target alive through the heavy, so the drop must come from the fall.
+    guard.hp=guard.max=92;
+    const energy=p.energy;
+    tap(g,"KeyK");until(g,()=>guard.dead,"fall");
+    assert(g.killed.has(guard.id) && g.totalKills===1 && g.sealIndex===2,"Missing gate credit");
+    assert(p.energy===energy+10+12+10 && g.coins===3 && g.taken.has("drop2"),"Incorrect fall reward");
+    frames(g,90);assert(g.coins===3 && g.totalKills===1,"Duplicate reward");
   });
   check("Dawnfire heals on the final cut while Eclipse adds damage and clears nearby arrows",()=>{
     function cast(rune){

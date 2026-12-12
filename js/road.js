@@ -63,7 +63,7 @@
     g.echoes.push({kind:"pulse",x,y,radius,life:.27});
     for(const e of g.enemies){
       if(e.dead || Math.hypot(e.x-x,e.y-e.h*.5-y)>radius)continue;
-      g.hitEnemy(e,{kind,index:3,spec:{damage,push:65},bonus:true});
+      g.hitEnemy(e,{kind,index:3,spec:{damage,push:65},bonus:true,origin:x});
     }
   }
   function ring(g,a){
@@ -112,7 +112,10 @@
       g.notice(success?"Seal broken · Feat +3 gold":"Seal broken · +10 Fury",1.3);
     }
     if(!g.checkpointLit && g.sealIndex>=2 && p.x>=l.checkpoint-12){
-      g.checkpointLit=true;p.hp=p.stamina=100;p.invuln=1;
+      g.checkpointLit=true;g.restAt=l.checkpoint;
+      // Entering by dash, jump or slide should leave the same safe rest point.
+      Object.assign(p,{x:l.checkpoint,safeX:l.checkpoint,y:l.ground,vx:0,vy:0,grounded:true,
+        hp:100,stamina:100,invuln:1,attack:null,parry:0,roll:0,dash:0,hurt:0,chain:0,combo:0});
       g.projectiles=[];g.clearInput();g.burst(p.x,p.y-18,20,"gold");
       g.emit("sound","checkpoint");g.mode="forge";g.emit("mode","forge");
     }
@@ -122,7 +125,6 @@
     const rune=runes[g.level.index].find(r=>r.id===id);
     if(!rune)return;
     g.runes.add(id);g.save(g.level.checkpoint);
-    g.player.queue=null;g.player.buffer=null;g.player.jumpBuffer=0;
     g.mode="play";g.emit("mode","play");g.emit("sound","rune");
     g.notice(rune.name+" · Shrine kindled",1.6);
   }

@@ -169,7 +169,7 @@ HK.Audio = class {
     const t=this.ctx.currentTime,realm=["forest","village","castle"][zone];
     const combat=boss && !boss.dead && !["title","victory"].includes(mode);
     const cue=combat?(boss.type==="king"?"king"+boss.phase:boss.type):mode==="title"?"forest":realm;
-    const player=mode==="play" && !combat ? game?.player : null;
+    const player=mode==="play" && !combat && game?.restAt==null ? game?.player : null;
     if(!player || this.zone!==zone)this.battleUntil=0;
     this.zone=zone;
     // Let the groove ring out over a dodge or knockback without repeatedly

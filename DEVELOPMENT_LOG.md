@@ -63,3 +63,17 @@ Fixed duplicate landing damage, standardized the two plunge inputs, and made Sky
 47/47 simulation checks passed in Node. Edge served at a local /hollow-kingdom/ subpath passed 58/58 including offline audio. Verified real key presses, movement and pause. In a separate 24-sample-per-boss simulation starting with a full meter and ward, repeated short plunges went from 24/24 wins against each boss to 3/0/0. Light-only wins were 12/7/0, imperfect defense 24/24/23 and precise defense 24/24/24. Every sampled King encounter using timed defense or lights with Fury reached Crownfall. These are scripted tests, not human win rates.
 
 Remaining work. Review feedback on optional objectives and environmental interactions, verify keyboard and mobile layouts, clean up documentation and rerun full browser checks before final checkpoint.
+
+## Milestone 4 · route and presentation playtest
+
+Local checkpoint `d5898cc` contains the combat recovery fixes. Added knockouts for foes pushed into pits, a safe rest until input at non-arena checkpoints, clearer feedback for missed feats, closer spacing for the dual-knight encounter, personal best feats across victories and responsive CSS. A new rest-state test waited 22 seconds at each start and middle shrine. The first run exposed two isolated parry fixtures that expected an attack while still sheltered. Those tests now give a movement input before measuring the attack. All 49 simulation checks passed.
+
+A 120 Hz in-memory campaign earned every optional feat with normal controls in 108.76 simulated seconds. Responsive tests in isolated Chrome covered 184 layout scenarios plus 70 follow-ups. A separate Chrome run drove DOM keyboard events and clicked each rune choice, exercising the rendering loop for 6,055 frames with an accelerated clock and audio muted. It reached all seven boss phases, ended with 6 feats, 113 gold and 25 foes, cleared the active save and retained the personal best on reload. These timings do not measure display FPS.
+
+Remaining. The previous realm's east gate prompt was visible behind the victory modal. Remove that stale message and make the chosen runes and results clearer. Then perform final verification on direct-file Chrome and locally hosted Edge, document how to play and test, and checkpoint.
+
+### Milestone 4 verification
+
+Victory now hides the gameplay HUD, displays each earned rune and records a local best. Chrome direct-file and Edge over an isolated localhost subpath each passed 60/60 (49 simulation + 11 audio). A second full run in Edge used the other rune choices, 6,148 synthetic display frames, all seven phases, 7 feats, a cleared checkpoint and a retained personal best. The new dependency-free Node runner passed 49/49. Chrome integration tests covered settings, remapping, held attack, blur, pause, assisted play, reduced motion, fullscreen, boss retry, restart confirmation, disabled storage and simulated touch. Fixed repeated touch labels found during visual inspection and rechecked phone layouts from 320×568 to 844×390.
+
+Next refresh the old player guide, verify the final working tree and record release limitations. Do not publish or switch branches.
