@@ -8,7 +8,7 @@
       {id:"gale",name:"Gale Step",detail:"Roll or air dash through a foe to deal 16 damage and gain 6 Fury."}
     ],[
       {id:"return",name:"Reversal",detail:"After a parry, your next sword hit within 3 seconds deals 42 extra damage."},
-      {id:"dive",name:"Skybreaker",detail:"Landing a plunge sends out a wide shockwave for 30 damage."}
+      {id:"dive",name:"Skybreaker",detail:"Plunge from at least your own height to send out a 30-damage shockwave."}
     ],[
       {id:"dawn",name:"Dawnfire",detail:"The last cut of Fury restores 30 health and all stamina."},
       {id:"eclipse",name:"Eclipse",detail:"The last cut of Fury deals 36 extra damage and clears nearby projectiles."}
@@ -113,7 +113,7 @@
     }
     if(!g.checkpointLit && g.sealIndex>=2 && p.x>=l.checkpoint-12){
       g.checkpointLit=true;p.hp=p.stamina=100;p.invuln=1;
-      g.projectiles=[];g.keys.clear();g.burst(p.x,p.y-18,20,"gold");
+      g.projectiles=[];g.clearInput();g.burst(p.x,p.y-18,20,"gold");
       g.emit("sound","checkpoint");g.mode="forge";g.emit("mode","forge");
     }
   }

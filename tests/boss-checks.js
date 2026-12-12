@@ -105,4 +105,19 @@
     const damage=cast(false);
     assert(damage>0 && cast(true)===damage,"Phase immunity swallowed a cut");
   });
+  check("A delayed bolt keeps its own death tip during the King's next move",()=>{
+    const {g,b,p}=fight(2);
+    p.x=b.x+155;p.hp=1;B.begin(g,b,"bolts");
+    until(()=>g.projectiles.length>0,()=>g.step(dt));
+    B.begin(g,b,"vault");
+    until(()=>g.mode==="dead",()=>g.step(dt));
+    assert(b.move==="vault" && g.lastHit==="bolts","Lost the original attack name");
+    assert(!b.connected,"A prior move spoiled the current opening");
+  });
+  check("A connected ground wave keeps the Guardian braced",()=>{
+    const {g,b,p}=fight(0);
+    p.x=b.x+75;B.begin(g,b,"slam");
+    until(()=>p.hp<100,()=>g.step(dt));
+    assert(g.lastHit==="wave" && b.state==="recover" && !B.exposed(b),"Hit was treated as a miss");
+  });
 })();

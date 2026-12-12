@@ -152,6 +152,37 @@
     until(g,()=>p.grounded || e.hp<e.max,"landing");
     assert(p.grounded && e.max-e.hp===30,"Early, missing or double shockwave");
   });
+  check("One plunge produces one landing, and short hops cannot trigger Skybreaker",()=>{
+    for(const high of [true,false]){
+      const {g,p,e}=duel("dive",84);g.state(e,"recover",5);
+      let slams=0;g.events.sound=name=>{if(name==="slam")slams++;};
+      g.press("Space");frames(g,high?32:2);g.release("Space");tap(g,"KeyK");
+      until(g,()=>p.grounded,"plunge landing");
+      for(let i=0;i<60;i++){tap(g,"Space");frames(g,2);}
+      assert(slams===Number(high) && e.max-e.hp===(high?30:0),"Repeated or shallow impact");
+      assert(!p.attack,"Landing kept the previous attack active");
+    }
+  });
+  check("Pause clears buffered actions and sprint history, walking through a gate preserves direction",()=>{
+    const g=fresh(),p=g.player;
+    tap(g,"KeyD");g.press("KeyD");tap(g,"KeyK");tap(g,"KeyF");tap(g,"KeyJ");
+    assert(p.sprint===1 && p.queue && p.buffer,"Failed to prepare queued input");
+    g.pause();g.resume();g.press("KeyD");
+    assert(!p.sprint && !p.queue && !p.buffer,"Stale actions after resume");
+    g.load(0,g.level.length-90);g.boss.dead=true;
+    g.press("KeyD");g.press("KeyR");frames(g,95);
+    assert(g.level.index===1 && g.player.x>100 && g.player.vx===221,"Lost held sprint across gate");
+    g.release("KeyD");frames(g,32);assert(g.player.vx===0,"Stuck movement after keyup");
+  });
+  check("Fury keeps its charge across a sealed barrier",()=>{
+    const g=fresh(1),p=g.player;
+    for(const e of g.enemies)if(e.home<g.seal.gate)e.dead=true;
+    const foe=g.enemies.find(e=>e.home>g.seal.gate);
+    foe.x=foe.home=g.seal.gate+12;
+    p.x=g.seal.gate-13;p.energy=100;
+    tap(g,"KeyL");frames(g,24);
+    assert(p.energy===100 && !p.fury && foe.hp===foe.max,"Spent Fury through a seal");
+  });
   check("Dawnfire heals on the final cut while Eclipse adds damage and clears nearby arrows",()=>{
     function cast(rune){
       const {g,p,e}=duel(rune);

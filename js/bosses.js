@@ -81,6 +81,8 @@
   function begin(g,b,move){
     const p=g.player,d=moves[move];
     b.dir=p.x>=b.x?1:-1;b.move=move;b.vx=0;
+    // Let a later impact close this move's opening without affecting the next one.
+    b.moveId=(b.moveId||0)+1;
     b.target=clamp(p.x+clamp(p.vx*.12,-20,20),g.level.arenaLeft+20,g.level.length-26);
     b.travel=b.phase>1 && d.lateTravel ? d.lateTravel : d.travel||0;
     const goal=b.x+b.dir*b.travel;
@@ -117,10 +119,10 @@
     b.sequence.shift();begin(g,b,next);b.pursuit=0;
   }
   function addHazard(g,kind,x,delay,width,damage,source){
-    g.hazards.push({kind,x,y:g.level.ground,delay,width,damage,source,age:0,active:kind==="root"?.29:.21,hit:false,dir:x<g.player.x?1:-1});
+    g.hazards.push({kind,x,y:g.level.ground,delay,width,damage,source,moveId:source.moveId,age:0,active:kind==="root"?.29:.21,hit:false,dir:x<g.player.x?1:-1});
   }
   function waves(g,b){
-    for(const dir of [-1,1])g.projectiles.push({x:b.x+dir*11,y:b.y-5,vx:dir*167,vy:0,life:2.1,kind:"wave",damage:14,source:b});
+    for(const dir of [-1,1])g.projectiles.push({x:b.x+dir*11,y:b.y-5,vx:dir*167,vy:0,life:2.1,kind:"wave",damage:14,source:b,cause:"wave",moveId:b.moveId});
     g.burst(b.x,b.y,24,b.type==="guardian"?"moss":"dust",1.3);g.shake=3.3;g.emit("sound","slam");
   }
   function release(g,b){
@@ -141,7 +143,7 @@
       case "bolts":{
         const angle=Math.atan2(p.y-19-(b.y-38),p.x-b.x);
         for(const offset of [-.22,0,.22]){
-          const a=angle+offset;g.projectiles.push({x:b.x,y:b.y-38,vx:Math.cos(a)*153,vy:Math.sin(a)*153,life:3.3,kind:"shade",damage:d.damage,source:b});
+          const a=angle+offset;g.projectiles.push({x:b.x,y:b.y-38,vx:Math.cos(a)*153,vy:Math.sin(a)*153,life:3.3,kind:"shade",damage:d.damage,source:b,cause:"bolts",moveId:b.moveId});
         }g.emit("sound","shadow");break;
       }
       case "blink":g.burst(b.x,b.y-27,19,"shade");b.x=b.goal;b.dir=Math.sign(p.x-b.x)||1;g.burst(b.x,b.y-27,19,"shade");g.emit("sound","shadow");break;
@@ -178,7 +180,7 @@
     if(impact && !b.didHit){
       const hp=p.hp;
       b.didHit=true;g.hurt(d.damage,Math.sign(delta)||b.dir,false,b,!unguardable.has(b.move));
-      b.connected=p.hp<hp;
+      if(p.hp<hp)b.connected=true;
     }
     if(b.state!=="strike")return;
     if(b.type==="guardian" && b.move==="rush" && b.wall && b.x===b.goal && !b.connected){
@@ -188,6 +190,7 @@
     }
     if(b.timer<=0){
       b.vx=0;
+      if(b.connected)b.dir=Math.sign(p.x-b.x)||b.dir;
       g.state(b,"recover",b.sequence.length?.14:d.rest*(b.phase>1?.92:1));
     }
   }
@@ -229,7 +232,9 @@
         if(Math.abs(p.x-h.x)<h.width && p.y>h.y-height && p.y-p.h<h.y+4){
           const shade=h.kind==="clone";
           if(shade && p.parry>0)dispelled=true;
-          h.hit=true;g.hurt(h.damage,Math.sign(p.x-h.x)||h.dir,false,h.source,shade);
+          const hp=p.hp;
+          h.hit=true;g.hurt(h.damage,Math.sign(p.x-h.x)||h.dir,false,h.source,shade,shade?"mirrors":"roots");
+          if(p.hp<hp && h.source.moveId===h.moveId)h.source.connected=true;
         }
       }
     }

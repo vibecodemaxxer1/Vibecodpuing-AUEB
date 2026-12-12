@@ -13,6 +13,8 @@
     launch:{wind:.15,active:.16,total:.45,reach:47,damage:32,push:33},
     plunge:{wind:.06,active:.70,total:.84,reach:42,damage:37,push:115}
   };
+  const movementKeys=["KeyA","KeyD","KeyR","ArrowLeft","ArrowRight"];
+  const plungeDrop=30; // One character height to power Skybreaker.
   // Clip a moving point against both slabs. The returned fraction orders a
   // projectile's first contact with a hurtbox against its first terrain hit.
   function boxEntry(x,y,dx,dy,left,top,right,bottom){
@@ -83,9 +85,15 @@
       this.load(s.zone,s.x,s);
     }
     notice(message,seconds=1.8) {this.noticeTime=seconds;this.emit("notice",message);}
+    clearInput(){
+      this.keys.clear();
+      const p=this.player;
+      p.sprint=0;p.lastDir=0;p.lastTap=-1;
+      p.jumpBuffer=0;p.queue=null;p.buffer=null;
+    }
     pause() {
       if(this.mode!=="play")return;
-      this.mode="pause";this.keys.clear();this.emit("mode","pause");
+      this.mode="pause";this.clearInput();this.emit("mode","pause");
     }
     resume() {
       if(this.mode!=="pause")return;
@@ -147,11 +155,15 @@
       if(this.direction())p.dir=this.direction();
       this.emit("sound","guard");return true;
     }
+    targetable(e){
+      if(e.dead || this.seal && e.home>this.seal.gate)return false;
+      if(e===this.boss)return this.arena && e.state!=="entrance" && e.state!=="roar";
+      return !this.arena;
+    }
     fury(){
       const p=this.player;
       if(p.energy<100 || p.fury || p.hurt>.12)return;
-      if(this.arena && ["roar","entrance"].includes(this.boss.state))return;
-      if(!this.enemies.some(e=>!e.dead && (this.arena?e===this.boss:e!==this.boss) &&
+      if(!this.enemies.some(e=>this.targetable(e) &&
           Math.hypot(e.x-p.x,(e.y-e.h*.5)-(p.y-16))<=123))return;
       p.energy=0;p.fury=.70;p.furyHits=0;p.attack=null;p.queue=null;p.roll=0;p.dash=0;p.parry=0;
       p.invuln=.73;this.slow=.27;this.freeze=.035;this.shake=2.2;
@@ -178,8 +190,8 @@
     }
     startAttack(heavy,down){
       const p=this.player;
-      const index=heavy?3:(p.chain>0?p.combo:0);
       const kind=!p.grounded?(down||heavy?"plunge":"aerial"):down?(heavy?"launch":"slide"):"ground";
+      const index=heavy||kind==="plunge"?3:(p.chain>0 && kind==="ground"?p.combo:0);
       const cost=kind==="launch"?16:kind==="slide"?12:kind==="ground" && heavy?27:0;
       if(cost && !this.spend(cost))return;
       const dir=this.direction();
@@ -187,7 +199,9 @@
       p.dash=0;p.parry=0;p.roll=0;
       p.attack={kind,index,spec:techniques[kind]||swings[index],time:0,hits:new Set(),swung:false};
       if(kind==="aerial")p.vy=Math.min(p.vy,12);
-      if(kind==="plunge")p.vy=Math.max(p.vy,130);
+      if(kind==="plunge"){
+        p.attack.startY=p.y;p.vy=Math.max(p.vy,130);
+      }
       p.queue=null;p.combo=kind==="ground"&&!heavy?(index+1)%3:0;p.chain=0;
     }
     burst(x,y,n,type,strength=1) {
@@ -245,14 +259,15 @@
         this.bossDead-=dt;
         if(this.bossDead<=0){
           this.arena=false;this.bossRetry=false;
-          if(this.level.index===2){this.mode="victory";this.keys.clear();this.emit("sound","win");this.emit("mode","victory");}
+          if(this.level.index===levels.length-1){this.mode="victory";this.keys.clear();this.emit("sound","win");this.emit("mode","victory");}
           else{this.notice("Gate opened · Journey east",2.2);this.save(Math.round(this.boss.home));}
         }return;
       }
-      if(this.level.index<2 && p.x>this.level.length-80 && this.zoneDelay<=0){
-        const guardian=this.enemies[this.enemies.length-1];
-        if(!guardian.dead){this.zoneDelay=1.5;}
-        else {const zone=this.level.index+1;this.load(zone,65);this.save(65);this.emit("sound","checkpoint");}
+      if(this.boss.dead && this.level.index<levels.length-1 && p.x>this.level.length-80 && this.zoneDelay<=0){
+        const held=movementKeys.filter(code=>this.keys.has(code));
+        this.load(this.level.index+1,65);
+        for(const code of held)this.keys.add(code);
+        this.save(65);this.emit("sound","checkpoint");
       }
     }
     updatePlayer(dt) {
@@ -288,11 +303,12 @@
       if(!p.regenDelay && !p.roll && !p.attack)p.stamina=Math.min(100,p.stamina+dt*35);
       if(p.grounded){p.coyote=.115;p.airJump=true;p.airDash=true;}
       const aboutToLand=!p.grounded && p.vy>0 && this.level.solids.some(s=>p.x>s.x-3 && p.x<s.x+s.w+3 && s.y>=p.y && s.y-p.y<p.vy*.08);
-      if(p.jumpBuffer>0 && (p.coyote>0 || (p.airJump && !aboutToLand)) && p.roll<.08 && !p.hurt && !p.fury){
+      const jumpReady=p.attack?.kind!=="plunge" || p.attack.landed && p.attack.time>=.27;
+      if(jumpReady && p.jumpBuffer>0 && (p.coyote>0 || (p.airJump && !aboutToLand)) && p.roll<.08 && !p.hurt && !p.fury){
         const second=p.coyote<=0;
         if(second)p.airJump=false;
         p.vy=p.jumpCut?-155:second?-279:-330;p.grounded=false;p.coyote=0;p.jumpBuffer=0;p.dash=0;p.roll=0;
-        if(p.attack && (p.attack.kind==="launch" && p.attack.hits.size || p.attack.time>=p.attack.spec.wind+p.attack.spec.active)){
+        if(p.attack && (p.attack.landed || p.attack.kind==="launch" && p.attack.hits.size || p.attack.time>=p.attack.spec.wind+p.attack.spec.active)){
           p.attack=null;p.queue=null;
         }
         this.emit("sound",second?"doubleJump":"jump");this.burst(p.x,p.y,second?11:5,second?"fury":"dust",.6);
@@ -308,7 +324,7 @@
         p.vx=approach(p.vx,dir*speed,(p.grounded?(dir?1400:1740):875)*dt);
       }else p.vx=approach(p.vx,0,320*dt);
       const wasGround=p.grounded;
-      if(p.attack?.kind==="plunge" && p.attack.time>=p.attack.spec.wind && !p.grounded)p.vy=430;
+      if(p.attack?.kind==="plunge" && !p.attack.landed && p.attack.time>=p.attack.spec.wind && !p.grounded)p.vy=430;
       this.physics(p,dt,p.dash?0:810);
       p.lean=approach(p.lean,Math.min(1,Math.abs(p.vx)/202),dt*8);
       p.airPose=approach(p.airPose,p.grounded?0:1,dt*10);
@@ -322,10 +338,12 @@
       }
       if(p.grounded && !wasGround){
         p.airJump=p.airDash=true;p.dash=0;
-        if(p.attack?.kind==="plunge"){
-          p.attack.landed=true;p.attack.time=p.attack.spec.wind;
-          if(this.runes.has("dive"))Road.pulse(this,p.x,p.y-10,104,30,"dive");
-          this.shake=2;this.burst(p.x,p.y,15,"dust",1.3);this.emit("sound","slam");
+        if(p.attack?.kind==="plunge" && !p.attack.landed){
+          const a=p.attack,deep=p.y-a.startY>=plungeDrop;
+          a.landed=true;a.time=a.spec.wind;
+          if(deep && this.runes.has("dive"))Road.pulse(this,p.x,p.y-10,104,30,"dive");
+          this.shake=deep?2:.6;this.burst(p.x,p.y,deep?15:5,"dust",deep?1.3:.7);
+          if(deep)this.emit("sound","slam");
         }
       }
       if(!wasGround && p.grounded){this.burst(p.x,p.y,5,"dust",.65);this.emit("sound","step");}
@@ -348,7 +366,7 @@
           for(const e of this.enemies){
             const dx=(e.x-p.x)*p.dir;
             const plunge=a.kind==="plunge",reach=plunge && !a.landed?18:a.spec.reach;
-            if(e.dead || a.hits.has(e.id) || (plunge?Math.abs(dx)>reach+e.w*.5:dx<-(e.w*.5+4)||dx>reach+e.w*.5) ||
+            if(!this.targetable(e) || a.hits.has(e.id) || (plunge?Math.abs(dx)>reach+e.w*.5:dx<-(e.w*.5+4)||dx>reach+e.w*.5) ||
               e.y-e.h>p.y+(plunge?9:-2) || e.y<p.y-p.h-9)continue;
             a.hits.add(e.id);this.hitEnemy(e,a);
             if(a.hits.size>=2)Road.feat(this,"multi");
@@ -357,7 +375,7 @@
             a.echo=true;Road.pulse(this,p.x+p.dir*34,p.y-15,68,22,"echo");
           }
         }
-        if(a.time>=a.spec.total || a.landed && a.time>.22){p.attack=null;p.chain=a.kind==="ground"?.42:0;}
+        if(a.time>=a.spec.total || a.landed && a.time>.30){p.attack=null;p.chain=a.kind==="ground"?.42:0;}
       }
       if(!p.attack && p.queue && !p.hurt && !p.parry && p.roll<.025 && p.dash<.055){const q=p.queue;p.queue=null;this.startAttack(q.heavy,q.down);}
       if(this.holdAttack && (this.keys.has("KeyJ") || this.keys.has("Mouse0")) &&
@@ -365,8 +383,7 @@
     }
     hitEnemy(e,a) {
       const p=this.player,heavy=a.index>=2,boss=HK.Boss.isBoss(e),fury=a.kind==="fury";
-      if(e.dead || (this.seal && e.home>this.seal.gate) || (this.arena && !boss) ||
-        boss && (!this.arena || e.state==="entrance" || e.state==="roar"))return;
+      if(!this.targetable(e))return;
       if(e.move==="guard" && e.state==="strike" && !fury){
         e.sequence=[];HK.Boss.begin(this,e,"riposte");this.emit("sound","block");return;
       }
@@ -378,7 +395,15 @@
       }
       const exposed=HK.Boss.exposed(e);
       const braced=boss && !fury && !exposed && (p.x-e.x)*e.dir>=-3;
-      const multiplier=guard?.48:boss&&!fury?(exposed?1.30:braced?(a.index===3?.63:.21):.86):1;
+      // Prepared bosses take chip damage from the front. A whiff or
+      // successful parry leaves the whole recovery open to a punish.
+      let multiplier=guard?.48:1;
+      if(boss && !fury){
+        const piercing=a.index===3 && a.kind!=="plunge" && a.kind!=="dive";
+        const frontal=piercing ? .44 : .12;
+        multiplier=exposed?1.30:braced?frontal:.86;
+      }
+      if(a.kind==="plunge" && e.y-a.startY<plungeDrop)multiplier*=.5;
       const riposte=p.counter && !a.bonus && !fury;
       const damage=Math.max(1,Math.round(a.spec.damage*multiplier))+(riposte?42:0);
       if(riposte){p.counter=0;this.burst(e.x,e.y-e.h*.5,16,"fury");}
@@ -387,7 +412,7 @@
         p.streak++;p.streakTime=1.65;
         if(p.streak>=3)Road.feat(this,"combo");
         Road.feat(this,a.kind);
-        this.addEnergy(braced?(a.index===3?5:1):guard?2:(heavy?10:6)+Math.min(5,Math.floor(p.streak/3)*2));
+        this.addEnergy(braced?(a.kind==="ground" && a.index===3?5:1):guard?2:(heavy?10:6)+Math.min(5,Math.floor(p.streak/3)*2));
       }else if(a.kind==="gale")this.addEnergy(6);
       this.emit("sound",guard||braced?"block":"hit");
       this.burst(e.x-p.dir*5,e.y-e.h*.55,heavy?17:10,guard||braced?"metal":"hit",heavy?1.2:.88);
@@ -414,7 +439,7 @@
       const value=e.type==="knight"?5:3;
       this.items.push({id:"drop"+e.id,x:e.x,y:e.y-11,type:"coin",value});
     }
-    hurt(damage,dir,force=false,source=null,parryable=true) {
+    hurt(damage,dir,force=false,source=null,parryable=true,cause=null) {
       const p=this.player;
       if(!force && parryable && p.parry>0 && this.mode==="play"){
         Road.feat(this,"parry");
@@ -433,7 +458,7 @@
       }
       if(this.seal)this.seal.damaged=true;
       if(this.assist)damage=Math.ceil(damage*.6);
-      this.lastHit=force?"fall":source===this.boss?source.move:source?.type||"trial";
+      this.lastHit=cause || (force?"fall":source===this.boss?source.move:source?.type||"trial");
       p.streak=0;p.streakTime=0;p.dash=0;p.parry=0;
       p.hp=Math.max(0,p.hp-damage);p.invuln=.82;p.hurt=.23;p.roll=0;p.attack=null;p.queue=null;p.chain=0;p.vx=dir*131;p.vy=-79;
       this.emit("sound","hurt");this.shake=2.7;this.flash=.19;this.burst(p.x,p.y-15,9,"hurt");
@@ -527,7 +552,9 @@
         }
         if(contact!==Infinity && contact<=surface){
           const reflect=b.kind==="arrow" && p.parry>0 && b.source && !b.source.dead;
-          this.hurt(b.damage,Math.sign(b.vx),false,b.source,b.kind!=="wave");
+          const hp=p.hp;
+          this.hurt(b.damage,Math.sign(b.vx),false,b.source,b.kind!=="wave",b.cause);
+          if(p.hp<hp && b.moveId && b.source.moveId===b.moveId)b.source.connected=true;
           if(!reflect)return false;
           const rx=b.source.x-b.x,ry=b.source.y-b.source.h*.5-b.y,rate=345/Math.max(1,Math.hypot(rx,ry));
           Object.assign(b,{friendly:true,vx:rx*rate,vy:ry*rate,life:1.6});

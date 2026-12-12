@@ -21,6 +21,7 @@
     trial:"Stand under a turquoise arrow when the court lights up.",
     roots:"Leave the marked ground or double jump above the roots.",
     slam:"Jump just before the slam and stay above the wave.",
+    wave:"The ground wave goes through a parry. Jump over it or roll through it.",
     vault:"Jump as the enemy lands. The impact spreads along the ground.",
     judgment:"Stand under a turquoise arrow until the light falls.",
     mirrors:"Parry a shade just before it hits to dispel the pair.",

@@ -8,7 +8,7 @@ The route should teach the boss. Give each stretch a visible objective, a tactic
 
 ### Priorities
 
-1. Three authored seals in each realm. Mark specific foes or a hanging bell, make the next landmark readable and teach one thing at a time. Forest teaches pursuit and breaking guard, village rewards vertical play and bell shockwaves, castle introduces safe lanes before the King.
+1. Four authored seals in each realm. Mark specific foes or a hanging bell, make the next landmark readable and teach one thing at a time. Forest teaches pursuit and breaking guard, village rewards vertical play and bell shockwaves, castle introduces safe lanes before the King.
 2. At the second seal's shrine, stop safely and choose a permanent technique for this journey. Gold from kills and risky ledges protects against a future blow. Save once choices are made, retain direct boss retries and migrate older saves.
 3. Make contact and timing matter. Buffer defense, distinguish goblins, knights and archers, reflect arrows, reward taking an opening, and let Fury finish its full sequence. Align enemy warnings, actual reach, sound and vulnerability.
 4. Provide contextual controls, keyboard navigation and remapping, assist and reduced effects options, readable scaling, reliable pause and resumption. Keep screen space for enemies and terrain.
@@ -24,7 +24,7 @@ The route should teach the boss. Give each stretch a visible objective, a tactic
 
 ## Current work
 
-Design agreed. No gameplay changes tested yet. Next implement realm data, campaign state, save migration and combat, wire the stage and inputs, then run tests. Track all failures below before closing the next milestone.
+See the most recent milestone at the bottom of this log for the active state and next steps.
 
 ## Reproducible checks
 
@@ -47,3 +47,19 @@ Implemented gates, bell pulses, trials, three rune pairs, differentiated ordinar
 Checks passed in Chrome using an isolated profile, direct-file loading, 42 gameplay and 11 offline audio checks. Both 120 Hz input campaigns cleared 12 seals, 4 bells and 3 bosses in 100/103 simulated seconds. Confirmed remapping J to X by triggering an attack, navigating settings, choosing Gale Step with arrow keys, reload/continue and rendering at 1366×850 and 390×844. Additional isolated runs covered all eight builds.
 
 Remaining refinement. The perfect-timing bot loses very little HP. Check a less precise player against bosses, inspect the first few encounters with physical keys, verify small screens and practice recovery. Review legibility, hints, saves and edge cases, run cross-browser and subpath tests and update README before final checkpoint.
+
+## Recovery · 2026-12-12
+
+Verified branch `game-overhaul` and HEAD `62b71e1`. No tracked changes or partially written files survived outside the three checkpoints. The pre-existing workspace file remains untracked. Do not switch branches or push.
+
+Before interruption, keyboard play in Chrome reached the ravine and screenshots covered all realms, the castle trial, Crownfall and Fury. A 320 px viewport cropped the title. All eight scripted builds reached victory after restoring 88 checkpoints in memory. A single plunge could retrigger Skybreaker on repeated jump taps. With a full meter and ward, chasing and mashing J plus Fury still won most fights. Held movement stopped across gates, double-tap state survived pause, and delayed boss attacks could give death advice for the wrong move.
+
+Next close the plunge loophole, tune frontal blocking against varied timing, fix inputs and damage attribution, verify narrow layouts and all checkpoint paths, then refresh documentation and finish cross-browser and local subpath QA.
+
+## Milestone 3 · combat exploits and recovery
+
+Fixed duplicate landing damage, standardized the two plunge inputs, and made Skybreaker require a 30 px drop. New jumps can only cancel a landed plunge late in recovery. A shallow plunge deals half damage. Frontal hits into a braced boss now deal 12% of normal damage, or 44% on a committed heavy. Bosses turn back toward a player they caught. A shockwave or trap can close its own move's opening without incorrectly closing the next one. Real evasions and parries retain the full 130% punish. Fixed movement across realms, stale input after pausing, Fury into inactive enemies and misleading death advice from delayed attacks.
+
+47/47 simulation checks passed in Node. Edge served at a local /hollow-kingdom/ subpath passed 58/58 including offline audio. Verified real key presses, movement and pause. In a separate 24-sample-per-boss simulation starting with a full meter and ward, repeated short plunges went from 24/24 wins against each boss to 3/0/0. Light-only wins were 12/7/0, imperfect defense 24/24/23 and precise defense 24/24/24. Every sampled King encounter using timed defense or lights with Fury reached Crownfall. These are scripted tests, not human win rates.
+
+Remaining work. Review feedback on optional objectives and environmental interactions, verify keyboard and mobile layouts, clean up documentation and rerun full browser checks before final checkpoint.
